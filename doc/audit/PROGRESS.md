@@ -1,0 +1,123 @@
+# MasterLife V3.2 → V4.0 全模块审查 · 进度看板
+
+> 由任务 0（统筹）维护。每天结束前更新一次。其他任务**只读**，发现问题写到自己模块的 audit 报告里。
+
+## 0. 基线数据（2026-05-04 测量）
+
+### 0.1 后端
+
+| 指标 | 数值 | 备注 |
+|---|---|---|
+| 总后端模块数 | 19 | infra 9 + core 7 + api 3 + 其他 |
+| **JaCoCo 行覆盖率（聚合）** | **2144/11581 = 18.5%** | 远低于 DEV-PLAN 声称的 45% |
+| `mvn verify` 全量耗时 | ~4 min | 含 jqwik property tests，未启用 `--full` 流程 |
+| 当前 `coverage.line.minimum` | **0.00** | 临时阈值，待逐步拉升（每个任务推 +2~5%） |
+| 现有 `@DataScope` 文件数（生产） | 4 | AllianceMapper / RealtyCustomerMapper / SysUserMapper / SysUserServiceImpl |
+
+#### 模块级覆盖率
+
+| 模块 | 行覆盖 | 等级 |
+|---|---|---|
+| pengcheng-core/realty | **48.74%** | 较好（销售/财务核心） |
+| pengcheng-core/hr | **46.59%** | 较好 |
+| pengcheng-core/ai | 26.30% | 偏低 |
+| pengcheng-core/system | 13.11% | 急需补 |
+| pengcheng-infra/db | 58.55% | 良好 |
+| pengcheng-infra/pay | 9.72% | 急需补（金钱关键） |
+| pengcheng-api/admin-api | 1.30% | 急需补（端点契约） |
+| pengcheng-core/message | 0% | 测试存在但未覆盖代码 |
+
+#### 无 jacoco.exec 的模块（无单测）
+
+`pengcheng-infra/{wechat,social,push,sms,mail,redis,oss,crypto,websocket}`、`pengcheng-core/{auth,file,gen}`、`pengcheng-api/{web-api,app-api}`、`pengcheng-job` — 任务 A/E/F 推进时按需补单测。
+
+### 0.2 前端
+
+| 指标 | 数值 | 备注 |
+|---|---|---|
+| `npm run typecheck` | exit 0，1 个 tsconfig 警告 | TS5070: `--resolveJsonModule` 与模块解析策略不一致 — 任务 G 处理 |
+| `npm run build` 耗时 | 7.71s | 通过 |
+| 大 chunk 警告 | 2 个 ≥500KB | `index-VRTBO-mA.js` 1.59MB + `index-C4rnF_7Z.js` 1.13MB — 任务 G 处理 |
+| build 输出位置 | `pengcheng-starter/.../static/assets/` | 直接落到后端静态资源 — Day 0 后续讨论是否分离 |
+
+### 0.3 移动端 (uniapp)
+
+| 指标 | 数值 | 备注 |
+|---|---|---|
+| `npm run verify` | exit 0 | 接口映射 31/31 |
+| H5 build | 待测 | 任务 H 阶段 1 量 |
+
+## 1. 任务进度
+
+| 任务 | 分支 | 阶段 | 最新提交 | 测试覆盖率 | 风险 | 阻塞 |
+|---|---|---|---|---|---|---|
+| 0 · 统筹 | main | - | - | - | - | - |
+| A · 系统底座 | `audit/A-base` | 诊断/对齐/修复/验证/收尾 | - | -% → -% | - | - |
+| B · 销售域 | `audit/B-sales` | - | - | - | - | - |
+| C · 财务域 | `audit/C-finance` | - | - | - | - | - |
+| D · HR | `audit/D-hr` | - | - | - | - | - |
+| E · AI | `audit/E-ai` | - | - | - | - | - |
+| F · 协作 | `audit/F-collab` | - | - | - | - | - |
+| G · PC 前端 | `audit/G-web` | - | - | - | - | - |
+| H · 移动端 | `audit/H-app` | - | - | - | - | - |
+
+## 2. 紧急 P0（Day 0 状态）
+
+- [x] **修 CI 路径**（ci.yml）— 删除所有 `pengcheng-admin/` 子路径前缀
+- [x] **修前端 typecheck 脚本名** — CI 改为 `npm run typecheck`（去 `--if-present`）
+- [x] **修 CD 路径**（cd.yml）— 包括 working-directory + COPY 路径 + Docker context
+- [x] **恢复 JaCoCo 门禁** — `jacoco.skip=false`，门禁阈值临时设 0.00（实测 18.5%，待逐步拉升）
+- [ ] **MCP 控制器零权限**（任务 E P0）— [McpServerController](../../pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/ai/McpServerController.java) 4 端点全无 `@SaCheckPermission`，由任务 E 阶段 2 修复
+
+## 3. 冲突区抢锁
+
+任意任务改下列文件前，先在此表登记，避免合并冲突：
+
+| 文件 | 占用任务 | 时间 | 解锁时间 |
+|---|---|---|---|
+| `pom.xml`（根） | - | - | - |
+| `application*.yml` | - | - | - |
+| `pengcheng-ui/package.json` | - | - | - |
+| `pengcheng-ui/vite.config.ts` | - | - | - |
+| `pengcheng-ui/tsconfig.json` | - | - | - |
+| `nginx.conf` / `docker-compose.yml` | - | - | - |
+| `.github/workflows/*` | - | - | - |
+| `pengcheng-starter/.../db/migration/V*.sql` | - | - | - |
+
+## 4. 跨模块发现池
+
+任务 X 在自己模块里发现问题但不归自己 → 在此登记 + `mcp__ccd_session__spawn_task` 抛给归属任务。
+
+| 发现于 | 归属 | 描述 | 状态 |
+|---|---|---|---|
+| - | - | - | - |
+
+## 5. 每日合并 & 风险记录
+
+### 2026-05-04（Day 0）
+- 完成：
+  - CI/CD 路径修复 + typecheck 脚本名修复
+  - JaCoCo 门禁恢复 + 量出真实基线 18.5%
+  - 前端依赖在 worktree 装上 + build 通过
+  - 9 份任务提示词 + PROGRESS.md 落盘
+- 阻塞：无
+- 明日计划：任务 A-H 阶段 1（诊断）并行起跑（用 Agent 工具，本会话内并行）
+
+### 2026-05-05（Day 1）
+- _待填_
+
+## 6. 验证脚本（任务 0 每日跑）
+
+```bash
+# 后端全量
+mvn -T 1C clean verify
+
+# 前端
+cd pengcheng-ui && npm ci && npm run typecheck && npm run lint && npm run build && cd ..
+
+# uniapp
+cd pengcheng-uniapp && npm run verify && cd ..
+
+# 本地集成
+bash scripts/verify-local.sh --full
+```

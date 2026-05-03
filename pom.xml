@@ -37,8 +37,8 @@
         <jqwik.version>1.8.2</jqwik.version>
         <knife4j.version>4.4.0</knife4j.version>
         <jacoco.version>0.8.12</jacoco.version>
-        <jacoco.skip>true</jacoco.skip>
-        <coverage.line.minimum>0.45</coverage.line.minimum>
+        <jacoco.skip>false</jacoco.skip>
+        <coverage.line.minimum>0.00</coverage.line.minimum>
     </properties>
 
     <dependencyManagement>
