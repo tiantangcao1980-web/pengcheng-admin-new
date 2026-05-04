@@ -55,8 +55,10 @@ public class AiKnowledgeController {
 
     /**
      * 已上传文档列表
+     * <p>
+     * 兼容路径：{@code /docs}（原）、{@code /list}（前端期望，runtime-verify §4 修复）。
      */
-    @GetMapping("/docs")
+    @GetMapping({"/docs", "/list"})
     @SaCheckPermission("ai:knowledge:read")
     public Result<List<KnowledgeDocVO>> listDocs() {
         List<KnowledgeDocVO> docs = knowledgeDocRegistryService.list().stream()

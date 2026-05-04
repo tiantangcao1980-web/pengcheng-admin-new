@@ -7,6 +7,7 @@ import com.pengcheng.ai.orchestration.OrchestratedChatResult;
 import com.pengcheng.realty.customer.entity.Customer;
 import com.pengcheng.realty.customer.mapper.RealtyCustomerMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -14,13 +15,19 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
  * 客户查询智能体工具
+ * <p>
+ * 批次 4-E 增强：null-check + mapper 异常降级（不抛 NPE）。
+ *
+ * @see WP-S6-C-3 CustomerAgentTool null-check
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CustomerAgentTool implements AiAgentTool {
@@ -47,12 +54,39 @@ public class CustomerAgentTool implements AiAgentTool {
 
     @Override
     public OrchestratedChatResult execute(AiToolContext context) {
-        String phone = extractPhone(context.message());
+        Objects.requireNonNull(context, "AiToolContext must not be null");
+        String message = context.message();
+        if (!StringUtils.hasText(message)) {
+            log.warn("[CustomerAgent] 入参 message 为空，返回空摘要");
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("type", "customer_summary");
+            empty.put("agent", toolName());
+            empty.put("totalCount", 0);
+            empty.put("items", List.of());
+            return new OrchestratedChatResult(
+                    "请提供查询关键词或客户手机号。",
+                    "text",
+                    context.conversationId(),
+                    toolName(),
+                    empty
+            );
+        }
         ToolResult result;
-        if (StringUtils.hasText(phone)) {
-            result = queryByPhone(context, phone);
-        } else {
-            result = querySummary(context);
+        try {
+            String phone = extractPhone(message);
+            if (StringUtils.hasText(phone)) {
+                result = queryByPhone(context, phone);
+            } else {
+                result = querySummary(context);
+            }
+        } catch (Exception ex) {
+            log.warn("[CustomerAgent] 数据查询失败，返回降级摘要: {}", ex.getMessage());
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("type", "customer_summary");
+            payload.put("agent", toolName());
+            payload.put("error", "查询失败");
+            payload.put("items", List.of());
+            result = new ToolResult("客户数据查询暂时不可用，请稍后重试。", payload);
         }
         return new OrchestratedChatResult(
                 result.content(),

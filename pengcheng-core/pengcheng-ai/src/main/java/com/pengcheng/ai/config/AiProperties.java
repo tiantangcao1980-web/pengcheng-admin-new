@@ -156,4 +156,31 @@ public class AiProperties {
          */
         private boolean allowAll = false;
     }
+
+    // ==================== RAG / BM25 fallback 配置（WP-S6-C-1） ====================
+
+    /** RAG 配置容器（嵌套属性 pengcheng.ai.rag.*） */
+    private Rag rag = new Rag();
+
+    @Data
+    public static class Rag {
+        /** BM25 fallback 配置：当向量检索失败/0命中时回退到本地 BM25 倒排索引 */
+        private Bm25 bm25 = new Bm25();
+
+        @Data
+        public static class Bm25 {
+            /** 是否启用 BM25 fallback（默认 true） */
+            private boolean enabled = true;
+            /** BM25 fallback 返回的最大文档数 */
+            private int topK = 5;
+        }
+    }
+
+    // ==================== SSE 流式反压 / 超时（批次 4-E P1） ====================
+
+    /** SSE 流式响应总超时（秒），超过则关闭通道 */
+    private int sseStreamTimeoutSeconds = 60;
+
+    /** SSE 心跳间隔（秒），客户端可据此判活 */
+    private int sseHeartbeatSeconds = 15;
 }
