@@ -10,11 +10,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * 客户查询智能体工具
@@ -24,6 +26,12 @@ import java.util.regex.Pattern;
 public class CustomerAgentTool implements AiAgentTool {
 
     private static final Pattern PHONE_PATTERN = Pattern.compile("(1\\d{10})");
+
+    /**
+     * 项目ID（含 CSV 形式）合法性校验，仅允许纯数字与英文逗号；
+     * 用于防御 inSql 拼接的注入面（即使当前类型为 Long，仍校验以兼容未来扩展）。
+     */
+    private static final Pattern PROJECT_ID_PATTERN = Pattern.compile("^\\d+(,\\d+)*$");
 
     private final RealtyCustomerMapper customerMapper;
 
@@ -178,11 +186,53 @@ public class CustomerAgentTool implements AiAgentTool {
 
     private LambdaQueryWrapper<Customer> scopedWrapper(AiToolContext context) {
         LambdaQueryWrapper<Customer> wrapper = new LambdaQueryWrapper<>();
-        if (context.projectIdHint() != null) {
-            wrapper.inSql(Customer::getId,
-                    "SELECT customer_id FROM customer_project WHERE project_id = " + context.projectIdHint());
+        if (context.projectIdHint() == null) {
+            return wrapper;
         }
+        // 校验 projectIdHint 仅含数字（含 CSV）；不合法直接抛参数异常以防止注入
+        List<Long> projectIds = parseProjectIds(context.projectIdHint());
+        if (projectIds.isEmpty()) {
+            // 显式空列表：无项目匹配时返回空集合
+            wrapper.in(Customer::getId, List.of());
+            return wrapper;
+        }
+        // 安全拼接：projectIds 已被强类型校验为 Long，逗号连接后注入面 = 0
+        // 这里仍用 inSql 是为复用既有 customer_project 关系；values 来自 Long.toString，无字符注入风险
+        String safeIdList = projectIds.stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+        wrapper.inSql(Customer::getId,
+                "SELECT customer_id FROM customer_project WHERE project_id IN (" + safeIdList + ")");
         return wrapper;
+    }
+
+    /**
+     * 解析 projectIdHint 为 Long 列表。
+     * 入参可能是 Long 单值，也兼容未来扩展为 CSV 字符串（"1,2,3"）。
+     * 不符合 {@link #PROJECT_ID_PATTERN} 视为非法。
+     */
+    static List<Long> parseProjectIds(Object projectIdHint) {
+        if (projectIdHint == null) {
+            return List.of();
+        }
+        if (projectIdHint instanceof Long longId) {
+            return List.of(longId);
+        }
+        if (projectIdHint instanceof Number number) {
+            return List.of(number.longValue());
+        }
+        String raw = projectIdHint.toString().trim();
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        if (!PROJECT_ID_PATTERN.matcher(raw).matches()) {
+            throw new IllegalArgumentException("非法的 projectIdHint: " + raw);
+        }
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(Long::valueOf)
+                .collect(Collectors.toList());
     }
 
     private String extractPhone(String message) {

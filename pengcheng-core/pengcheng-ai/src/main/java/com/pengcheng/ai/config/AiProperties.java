@@ -4,6 +4,8 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * AI 服务配置属性
@@ -137,4 +139,21 @@ public class AiProperties {
 
     /** 审批智能体高风险金额阈值（含） */
     private BigDecimal approvalHitlAmountThreshold = new BigDecimal("50000");
+
+    /** MCP 配置（白名单等） */
+    private Mcp mcp = new Mcp();
+
+    @Data
+    public static class Mcp {
+        /**
+         * MCP 工具二级白名单。空列表 = 默认拒绝（除非 allowAll=true）。
+         * 配置示例 ai.mcp.allowed-tools: customer_query,knowledge_search
+         */
+        private List<String> allowedTools = new ArrayList<>();
+
+        /**
+         * 当为 true 时白名单不生效（兼容历史/调试场景）；生产推荐 false。
+         */
+        private boolean allowAll = false;
+    }
 }
