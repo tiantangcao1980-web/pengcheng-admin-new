@@ -28,6 +28,34 @@ spring:
           max-wait: -1
           max-idle: 8
           min-idle: 0
+  # ======================== Flyway 配置 ========================
+  # 必须放在 spring 段下；之前以 `spring.flyway:`（带点 key）形式平铺会被 Spring
+  # Boot 当成名字字面值，绑定不到 FlywayProperties。详见 doc/audit/runtime-fix-1。
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 9
+    validate-on-migrate: true
+    out-of-order: true
+
+# ======================== Knife4j / OpenAPI（生产关闭） ========================
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+knife4j:
+  enable: false
+  basic:
+    enable: false
+
+# ======================== CORS 白名单（必须显式配置） ========================
+# 生产环境必须列出明确的域名，未配置时浏览器侧 allowCredentials=true 会拒绝。
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}
 
 # ======================== Knife4j / OpenAPI（生产关闭） ========================
 springdoc:
@@ -163,14 +191,7 @@ spring.ai.vectorstore.pgvector:
   index-type: ivfflat
   distance-type: cosine_distance
 
-# ======================== Flyway 配置 ========================
-spring.flyway:
-    enabled: true
-    locations: classpath:db/migration
-    baseline-on-migrate: true
-    baseline-version: 9
-    validate-on-migrate: true
-    out-of-order: true
+# Flyway 配置已上移至 spring 段下（spring.flyway:），原顶层平铺写法已删除。
 
 # 日志配置
 logging:
