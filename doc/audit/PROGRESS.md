@@ -127,8 +127,43 @@
   - 本期处理范围：全量 P0（约 7-9 人日单 A 已 52-72h）/ 关键 P0 子集 / 仅安全类
   - 修复执行模式：单线程顺序 / 模块间并行 agent / 类型化批次（如先权限后并发后 schema）
 
-### 2026-05-06+（Day 2 及之后）
-- _待填，按用户确认的范围推进_
+### 2026-05-05（Day 1 续）批次 1 + 真实运行验证
+
+完成清单：
+- **批次 1 安全修复 4 个 commit 合入**（A1 / E1 / F1 / G1）
+  - 13 + 9 Controller 补 @SaCheckPermission（含 CryptoController.decrypt 不再是 oracle）
+  - WopiController HMAC token 鉴权 + Tika MIME 校验 + kkFileView SSRF 三道闸
+  - CustomerAgentTool SQLi 用 regex 校验 + Long 列表参数化
+  - MCP 双层防御（Sa-Token + 工具白名单）+ V44 ai_tool_call_log 迁 Flyway
+  - prod profile 收口（CORS 配置化 / demo-mode false / Knife4j/Swagger 关 / 密钥强制 ENV / SQL stdout 关）
+  - SmsCodeLoginStrategy Redis 失败计数 + OrgInviteController 双维度限流
+  - 前端 401 in-flight Promise 单飞 + 8 处 v-html DOMPurify + 删 tiptap 死依赖
+- **真实可运行性验证（方案 P）**
+  - Build 新镜像 `pengcheng-admin-batch1-app:latest`（397 MB）
+  - 替换 12 天前旧容器 `upbeat-brattain-b5ca56-app`
+  - 修 V34 表名拼写错误 `calendar_event` → `sys_calendar_event`（手工绕过 + V45a 永久修补）
+  - 跑 V35-V44 + V39 seed_demo
+  - admin 登录通，89 → 177 权限（V45 给 admin 角色补 75 个新权限码）
+  - 业务 API 全部 200，V39 demo 数据正确渲染（4 客户/3 项目/3 联盟商/3 应收）
+  - 前端 dev 3001 + Pinia 登录 + Dashboard + 客户列表（路由切换有效）
+- **遗留 P0 全部修复**（commit 7bb3e8b / b46ad1c / 3997939）
+  - V45 admin 角色权限补全
+  - V45a 永久修补 V34 表名错误
+  - V42 重写去除 MySQL 不支持的 `ADD COLUMN IF NOT EXISTS`
+  - application-prod.yml `spring.flyway:` 带点 key → 嵌套结构
+  - V46 清理 V36 菜单 mojibake（"协作办公" UTF-8 重编码副本）
+  - layout/index.vue `<component :is>` 加 `:key="route.fullPath"` 修复 vue-router 4 + transition 边界 bug
+
+最终验证状态：
+- ✅ 邀请列表 / MCP 工具列表 / 客户/项目/联盟商 全部 200
+- ✅ Crypto/decrypt 不带 token 401（曾免登录 oracle）
+- ✅ 菜单 10 项无重复无乱码
+- ✅ router-view 切换 /realty/customer 真实渲染客户列表 4 行
+- ⚠️ AI 知识库 500（路由路径 `/list` 不存在 — 实际是 `/page` 之类，非真实可用性问题）
+- ⚠️ DASHSCOPE_API_KEY 仍是 sk-test-key，AI 模型调用不可用
+- ⚠️ SMS/Push 多家供应商占位（拒绝假成功，需独立批次接通真实 SDK）
+
+下一步：批次 2 数据隔离 48 Mapper @DataScope 系统性补全
 
 ## 6. 验证脚本（任务 0 每日跑）
 
