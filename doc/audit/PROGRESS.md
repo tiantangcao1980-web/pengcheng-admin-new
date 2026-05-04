@@ -52,14 +52,14 @@
 | 任务 | 分支 | 阶段 | 最新提交 | 测试覆盖率 | 风险 | 阻塞 |
 |---|---|---|---|---|---|---|
 | 0 · 统筹 | main | - | - | - | - | - |
-| A · 系统底座 | `audit/A-base` | 诊断/对齐/修复/验证/收尾 | - | -% → -% | - | - |
-| B · 销售域 | `audit/B-sales` | - | - | - | - | - |
-| C · 财务域 | `audit/C-finance` | - | - | - | - | - |
-| D · HR | `audit/D-hr` | - | - | - | - | - |
-| E · AI | `audit/E-ai` | - | - | - | - | - |
-| F · 协作 | `audit/F-collab` | - | - | - | - | - |
-| G · PC 前端 | `audit/G-web` | - | - | - | - | - |
-| H · 移动端 | `audit/H-app` | - | - | - | - | - |
+| A · 系统底座 | `audit/A-base` | **阶段 1 完成** | 8ba8019 | 13.11%（system） | 13 Controller 零权限 | 无 |
+| B · 销售域 | `audit/B-sales` | **阶段 1 完成** | 8ba8019 | 48.74% | 客户手机号无 UNIQUE | 无 |
+| C · 财务域 | `audit/C-finance` | **阶段 1 完成** | 8ba8019 | 9.72%（pay） | 4 处金额 Double | 无 |
+| D · HR | `audit/D-hr` | **阶段 1 完成** | 8ba8019 | 46.59% | EmployeeChange 状态机残缺 | 无 |
+| E · AI | `audit/E-ai` | **阶段 1 完成** | 8ba8019 | 26.30% | 9 控制器零权限 + SQLi | 无 |
+| F · 协作 | `audit/F-collab` | **阶段 1 完成** | 8ba8019 | 0%（message） | WopiController 鉴权空挂 | 无 |
+| G · PC 前端 | `audit/G-web` | **阶段 1 完成** | 8ba8019 | - | tsconfig 非 strict + 8 处 v-html | 无 |
+| H · 移动端 | `audit/H-app` | **阶段 1 完成** | 8ba8019 | - | 财务三页面缺失 | 无 |
 
 ## 2. 紧急 P0（Day 0 状态）
 
@@ -104,7 +104,31 @@
 - 明日计划：任务 A-H 阶段 1（诊断）并行起跑（用 Agent 工具，本会话内并行）
 
 ### 2026-05-05（Day 1）
-- _待填_
+- 完成：A/B/C/D/E/F/G/H 八个任务阶段 1 诊断全部完成
+- 全仓性发现汇总（待用户确认处理范围）：
+  - **零权限端点 ≥22 个**：13 (任务A) + 9 (任务E)，CryptoController.decrypt 是免登录 RSA 解密 oracle，最高危
+  - **缺 @DataScope Mapper ≥48 个**：22 (A) + 4 (B) + 8 (D) + 14 (F) — 需统一规划
+  - **prod profile 4 项硬伤**：默认密码 changeit / demo-mode true / SQL stdout / Knife4j+CORS+OnlyOffice/MinIO 默认密钥
+  - **WopiController 鉴权空挂**：jwtSecret 字段读了但全类零使用，且 /api/wopi/** 在登录拦截外
+  - **CustomerAgentTool SQL 注入**：line 183 字符串拼接来自 controller 入参的 projectIdHint
+  - **AI 审计/降级缺口**：ai_tool_call_log SQL 不在 Flyway 路径（生产首次写必失败）；BM25/通用 Agent 降级链零实现
+  - **金钱字段 Double 4 处**：PaymentService:424、AlipayService.refund、AlipayNotifyController.RefundRequest、微信转分截断
+  - **commission 缺 deal_id 唯一索引**：月末 cron 重跑可重复发放
+  - **客户手机号缺 UNIQUE**：并发抢报双 insert
+  - **公海池领取/回收无分布式锁**：双人同领会双中
+  - **AES ECB 用法**：Customer 手机号加密用 ECB 模式，需改 GCM
+  - **8 处 v-html 裸渲染**：MessageBubble / notice / ai/chat / doc 等 — XSS 高危
+  - **SmsCodeLoginStrategy 无失败计数 + OrgInviteController.accept 无限流**：可被短信轰炸 + 接管账号
+  - **WP-S6 多块功能空缺**：HR Excel 导入导出 4 项、Uniapp 财务三页面、Copilot FAB
+  - **AI 完成度纠偏**：Uniapp pages/ai 实际 ~35%（PRD 标 70% 偏高）
+  - **测试盲点**：message 0% 覆盖根因是 jqwik 用 SimNotificationStore 自建模拟器，不调生产代码
+
+- 待用户决策：
+  - 本期处理范围：全量 P0（约 7-9 人日单 A 已 52-72h）/ 关键 P0 子集 / 仅安全类
+  - 修复执行模式：单线程顺序 / 模块间并行 agent / 类型化批次（如先权限后并发后 schema）
+
+### 2026-05-06+（Day 2 及之后）
+- _待填，按用户确认的范围推进_
 
 ## 6. 验证脚本（任务 0 每日跑）
 
