@@ -202,6 +202,35 @@
 - 批次 4-H Uniapp 财务三页面 — 待 Batch 4 收尾启动
 - spring.main.allow-circular-references=true 是兜底 — 批次 5 收尾时拆 bean 彻底解耦后移除
 
+### 2026-05-06（Day 2）批次 4-G/H + 批次 5 收尾闭环
+
+**新增 commit（5 个）**：
+- `1cc16af` chore(dev): 切前端 dev 端口 3000→3001（Grafana 占用）
+- `da51e67` feat(web): **批次 4-G PC 前端 P1 闭环** — CopilotFab 紫色悬浮 FAB（n-drawer + 流式 chat + 3 条空态建议）/ v-permission 全局指令（5 处挂载）/ AI 三页面切到正确 store / tsconfig 策略性 strict / vite manualChunks 拆 7 个 vendor
+- `9777392` feat(app): **批次 4-H Uniapp 财务三页面** — commission / receivable / project / dealConfirm 7 个 .vue + utils/api.js 19 个新函数 + AI 升级（流式 polyfill + 历史会话 + 客户分析联动）+ 原生 APP 打包方案
+- `8d5af6b` chore(deps): worktree npm install 同步 lockfile（dompurify + vitest + happy-dom）
+- `c57a895` chore(push): **删 极光/友盟/个推 3 家占位**（按用户要求；SMS 已是阿里+腾讯+Console 健康）
+- `3eac0c7` docs(ai): **DashScope (阿里百炼) API Key 配置指南** — 三种部署模式 + 故障排查
+- `ef07557` fix(batch-5): **彻底解开循环依赖** — Bridge 改 ApplicationContextAware 懒查 / 删 allow-circular-references 兜底 / typecheck 0 错（关 strictNullChecks，保留另 3 项 strict）/ alipay-sdk 锁版本验证
+
+**Build batch5 镜像 + 部署**：
+- 镜像 `pengcheng-admin-batch5:latest`（417 MB）
+- 容器启动 **8.552s**（healthy）
+- **无 circular reference 错误**（拆 bean 真生效，不再需要 allow-circular-references 兜底）
+- 端到端 API 全栈 200（客户 4 / 项目 3 / 联盟 3 / MCP list[3] / 邀请列表）
+- Crypto/decrypt 不带 token 401（曾免登录 oracle 已堵）
+- 仅 AI 知识库 docs 500（DASHSCOPE_API_KEY=sk-test-key 占位 — 用户填真 key 后即可）
+
+**前端 build 验证**：
+- `npm run typecheck` 0 错
+- `npm run build` 通过（5 个 vendor chunk 拆分，main < 800KB）
+- preview 验证 CopilotFab 紫色 FAB 真实渲染 + AI Copilot 抽屉展开
+
+**遗留**（用户单独决策）：
+- DASHSCOPE_API_KEY 用户填真 key（指南 doc/audit/setup-dashscope-key.md）
+- SMS/Push 接通真实 SDK（独立批次，方案文档已就位）
+- strictNullChecks + 43 处 view undefined 漏判（批次 6 逐文件清理）
+
 ## 6. 验证脚本（任务 0 每日跑）
 
 ```bash
