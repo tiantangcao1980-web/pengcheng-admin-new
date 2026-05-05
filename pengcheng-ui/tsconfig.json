@@ -11,7 +11,17 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "preserve",
+    // 批次 4-G：分阶段开启 strict。
+    //   strictNullChecks 开 → 防止 undefined/null 漏判（最有 ROI 的一项）
+    //   strict 整体开关保持关闭，避免 398 处 `as any` 一次性爆出
+    //   noImplicitAny 暂保持关闭，待后续逐文件清理
+    //   后续 PR 再陆续切到 strict: true
     "strict": false,
+    "strictNullChecks": true,
+    "strictBindCallApply": true,
+    "strictFunctionTypes": true,
+    "noImplicitThis": true,
+    "noImplicitAny": false,
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
