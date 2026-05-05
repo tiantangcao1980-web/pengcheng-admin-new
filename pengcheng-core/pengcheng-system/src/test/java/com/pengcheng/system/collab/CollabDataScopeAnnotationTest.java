@@ -19,6 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 验证协作办公（system 端）相关 Mapper 都补上了 @DataScope。
  *
  * <p>对应 collab-checklist §13 P0/P1 项；批次 2 任务 F2 范围，与批次 2 任务 A2 不重复。
+ * 实际 Mapper 统一使用 {@code selectScopedList}（MyBatis-Plus 风格）作为受 DataPermissionInterceptor
+ * 注入 WHERE 子句的入口。
  */
 class CollabDataScopeAnnotationTest {
 
@@ -39,42 +41,42 @@ class CollabDataScopeAnnotationTest {
     }
 
     @Test
-    void calendarEventMapper_findScopedByRange() throws Exception {
-        hasScope(CalendarEventMapper.class, "findScopedByRange");
+    void calendarEventMapper_selectScopedList() throws Exception {
+        hasScope(CalendarEventMapper.class, "selectScopedList");
     }
 
     @Test
-    void todoMapper_listScoped() throws Exception {
-        hasScope(TodoMapper.class, "listScoped");
+    void todoMapper_selectScopedList() throws Exception {
+        hasScope(TodoMapper.class, "selectScopedList");
     }
 
     @Test
-    void docMapper_listMine() throws Exception {
-        hasScope(DocMapper.class, "listMine");
+    void docMapper_selectScopedList() throws Exception {
+        hasScope(DocMapper.class, "selectScopedList");
     }
 
     @Test
-    void docSpaceMapper_listScoped() throws Exception {
-        hasScope(DocSpaceMapper.class, "listScoped");
+    void docSpaceMapper_selectScopedList() throws Exception {
+        hasScope(DocSpaceMapper.class, "selectScopedList");
     }
 
     @Test
-    void docVersionMapper_listOwnHistory() throws Exception {
-        hasScope(DocVersionMapper.class, "listOwnHistory");
+    void docVersionMapper_selectScopedList() throws Exception {
+        hasScope(DocVersionMapper.class, "selectScopedList");
     }
 
     @Test
-    void smartTableMapper_listScoped() throws Exception {
-        hasScope(SmartTableMapper.class, "listScoped");
+    void smartTableMapper_selectScopedList() throws Exception {
+        hasScope(SmartTableMapper.class, "selectScopedList");
     }
 
     @Test
-    void smartTableRecordMapper_listMine() throws Exception {
-        hasScope(SmartTableRecordMapper.class, "listMine");
+    void smartTableRecordMapper_selectScopedList() throws Exception {
+        hasScope(SmartTableRecordMapper.class, "selectScopedList");
     }
 
     @Test
-    void meetingNotificationMapper_listMine() throws Exception {
-        hasScope(MeetingNotificationMapper.class, "listMine");
+    void meetingNotificationMapper_selectScopedList() throws Exception {
+        hasScope(MeetingNotificationMapper.class, "selectScopedList");
     }
 }
