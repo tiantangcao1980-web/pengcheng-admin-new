@@ -165,6 +165,43 @@
 
 下一步：批次 2 数据隔离 48 Mapper @DataScope 系统性补全
 
+### 2026-05-05（Day 1 后续）批次 2/3/4-E + 真实运行三轮闭环
+
+**批次 2 + 批次 3 + 批次 4-E 并行 6 agent 全部合入主分支**（12 commit）：
+
+- **507db32 批次 2-A2**：22 个系统底座 Mapper @DataScope + 三路径回归测试
+- **a59a3a5 批次 2-B2**：销售域 4 Mapper @DataScope + V47 customer.phone UNIQUE + AES GCM + 公海池分布式锁 + V48 customer_visit media
+- **dda1b3d 批次 2-D2**：HR 8 Mapper @DataScope + EmployeeChange 状态机补全 + EasyExcel 考勤导入导出 + V49 hr_shift 班次表
+- **ab6ef8e 批次 2-F2**：协作 14 Mapper @DataScope + 群消息 seq/at_user_ids 真生效 + 离线消息 + V50
+- **d316ac3 批次 3 财务**：4 处 Double→BigDecimal + alipay-sdk 锁 4.40.272.ALL + V51 commission deal_id 唯一索引 + 五层链 + 4 节点审批
+- **2c669db 批次 4-E AI**：BM25 fallback + 三级降级链 + SSE 反压清理 + Memory 租户隔离 + null-check + AiKnowledge 双路径
+
+**真实运行三轮闭环**（4 个修复 commit）：
+
+- **1d847f3** 修 CustomerPoolServiceTest 5 参构造器签名（B2 引入 CustomerPoolLock）
+- **e98725d** 删除 application-prod.yml 重复 springdoc/knife4j/app.cors 段（cherry-pick 合并冗余）
+- **2f1d6a1** spring.main.allow-circular-references=true（兜底，不彻底解决）
+- **29f1b7d** AiFallbackHandler 构造器 ragBridge 加 @Lazy 真正解开循环（4-E 引入的 AiFallbackHandler ↔ KnowledgeBaseFallbackBridge ↔ KnowledgeBaseService）
+
+**Flyway V47-V51 全部 hot patch 到 live mysql**：customer phone hash / customer visit media / hr_shift / im_seq+offline / commission_finance_closure。
+
+**新镜像 `pengcheng-admin-batch234:latest` build 成功（417 MB）**，替换 12 天前旧容器。Spring Boot 启动 9.068s。
+
+**端到端 API 全栈验证**（admin 登录 + token + Authorization header）：
+- ✅ 客户列表 total=4 / 项目 3 / 联盟商 3 / 用户 13
+- ✅ 菜单树 10 项（V46 清理乱码后唯一根菜单）
+- ✅ 邀请列表 200（V45 admin 角色权限补齐生效）
+- ✅ MCP 工具列表 200（list=3 工具）
+- ✅ Crypto/decrypt 不带 token 401（曾免登录 oracle 已堵）
+- ⚠️ AI 知识库 docs/list 500（双路径已联通，service 内部因 DASHSCOPE 测试 key 失败 — 非路由/权限问题）
+
+**遗留**：
+- DASHSCOPE_API_KEY=sk-test-key 导致 AI 真实调用失败 — 需提供真 key
+- SMS/Push 5 家供应商占位 — 独立批次接真实 SDK
+- 批次 4-G PC 前端 Copilot/strict/v-permission/AI 三页面联调 — agent 异常未交付，待重启
+- 批次 4-H Uniapp 财务三页面 — 待 Batch 4 收尾启动
+- spring.main.allow-circular-references=true 是兜底 — 批次 5 收尾时拆 bean 彻底解耦后移除
+
 ## 6. 验证脚本（任务 0 每日跑）
 
 ```bash
