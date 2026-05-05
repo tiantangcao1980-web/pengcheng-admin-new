@@ -36,7 +36,10 @@ class CustomerPoolServiceTest {
         customerPoolEventLogMapper = mock(CustomerPoolEventLogMapper.class);
         configGroupService = mock(SysConfigGroupService.class);
         objectMapper = new ObjectMapper();
-        service = new CustomerPoolService(customerMapper, customerPoolEventLogMapper, configGroupService, objectMapper);
+        com.pengcheng.realty.common.lock.CustomerPoolLock poolLock = mock(com.pengcheng.realty.common.lock.CustomerPoolLock.class);
+        when(poolLock.lockClaim(any(Long.class), any(java.util.function.Supplier.class)))
+            .thenAnswer(inv -> ((java.util.function.Supplier<?>) inv.getArgument(1)).get());
+        service = new CustomerPoolService(customerMapper, customerPoolEventLogMapper, configGroupService, objectMapper, poolLock);
     }
 
     @Test
