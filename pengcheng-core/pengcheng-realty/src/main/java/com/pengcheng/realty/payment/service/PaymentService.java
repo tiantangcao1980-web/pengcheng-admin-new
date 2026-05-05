@@ -457,12 +457,12 @@ public class PaymentService {
             return false;
         }
 
-        // 金额一致性校验：容差从 pay.tolerance-amount 配置读取（默认 0.01 元）
-        BigDecimal tolerance = payProperties.getToleranceAmount() == null
-                ? new BigDecimal("0.01")
-                : payProperties.getToleranceAmount();
+        // 金额一致性校验：容差从 pay.tolerance-amount 配置读取（PayProperties 默认 0.01 元）
+        BigDecimal toleranceAmount = payProperties.getToleranceAmount() != null
+                ? payProperties.getToleranceAmount()
+                : BigDecimal.ZERO;
         if (request.getAmount() != null
-                && request.getAmount().subtract(amountBd).abs().compareTo(tolerance) > 0) {
+                && request.getAmount().subtract(amountBd).abs().compareTo(toleranceAmount) > 0) {
             log.error("[支付回调] 金额不一致：orderNo={}, expect={}, actual={}",
                     orderNo, request.getAmount(), amountBd);
             logNotify(notifyId, channel, orderNo, tradeNo, amountBd, rawPayload,

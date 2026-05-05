@@ -90,15 +90,29 @@ class BigDecimalAuditTest {
     }
 
     /**
-     * 上溯最多 5 行寻找 @Deprecated 注解（跳过空白和注释行）。
+     * 判定参数所在行的所属方法是否标了 {@code @Deprecated}。
+     * <p>方法签名可能跨多行，先上溯到含 '(' 的签名首行，再继续上溯最多 5 行寻找 @Deprecated 注解。
      */
     private boolean isPrecededByDeprecated(List<String> lines, int idx) {
-        for (int j = idx - 1; j >= 0 && j >= idx - 5; j--) {
+        int methodSigStart = idx;
+        // 1) 上溯跨过参数延续行（以 ',' 或 '(' 结尾），定位方法签名首行
+        for (int j = idx - 1; j >= 0; j--) {
+            String t = lines.get(j).trim();
+            if (t.contains("(")) {
+                methodSigStart = j;
+                break;
+            }
+            if (!t.endsWith(",") && !t.endsWith("(")) {
+                methodSigStart = j + 1;
+                break;
+            }
+        }
+        // 2) 从签名首行再上溯最多 5 行找 @Deprecated（跳过空白/注释/其他注解）
+        for (int j = methodSigStart - 1; j >= 0 && j >= methodSigStart - 5; j--) {
             String t = lines.get(j).trim();
             if (t.isEmpty()) continue;
             if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || t.startsWith("*/")) continue;
             if (t.startsWith("@Deprecated")) return true;
-            // 遇到非注解行（@Transactional/方法签名等）就停止
             if (!t.startsWith("@")) return false;
         }
         return false;
