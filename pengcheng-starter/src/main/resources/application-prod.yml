@@ -9,10 +9,6 @@ server:
     key-alias: pengcheng-admin
 
 spring:
-  main:
-    # 临时允许循环引用（批次 4-E AiFallbackHandler ↔ KnowledgeBaseFallbackBridge ↔ KnowledgeBaseService）
-    # TODO 批次 5: 用 @Lazy 或拆 bean 彻底解耦后移除
-    allow-circular-references: true
   application:
     name: MasterLife
   datasource:

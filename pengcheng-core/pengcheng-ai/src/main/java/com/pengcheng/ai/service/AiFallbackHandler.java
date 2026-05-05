@@ -46,7 +46,6 @@ public class AiFallbackHandler {
 
     @Autowired
     public AiFallbackHandler(AiProperties aiProperties,
-                             @org.springframework.context.annotation.Lazy
                              @org.springframework.beans.factory.annotation.Autowired(required = false)
                              FallbackRagBridge ragBridge) {
         this.aiProperties = aiProperties;
