@@ -29,6 +29,18 @@ class McpServerControllerSecurityTest {
         assertThat(log.isSaveResponseData()).isFalse();
     }
 
+    @Test
+    void noEndpointShouldBePubliclyAccessible() {
+        for (String methodName : new String[] {"listTools", "executeTool", "enableTool", "disableTool"}) {
+            boolean hasGuard = java.util.Arrays.stream(McpServerController.class.getDeclaredMethods())
+                    .filter(method -> method.getName().equals(methodName))
+                    .allMatch(method -> method.isAnnotationPresent(SaCheckPermission.class));
+            assertThat(hasGuard)
+                    .as("端点 %s 必须有 @SaCheckPermission", methodName)
+                    .isTrue();
+        }
+    }
+
     private void assertPermission(Method method, String expected) {
         SaCheckPermission permission = method.getAnnotation(SaCheckPermission.class);
 

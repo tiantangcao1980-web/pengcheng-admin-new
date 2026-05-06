@@ -15,5 +15,6 @@ pengcheng-starter/src/main/resources/static/
 
 # Local agent/plugin work areas
 .claude/worktrees/
+.claude/*.lock
 .claude/skills/
 .super-skill/

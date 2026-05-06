@@ -1,6 +1,7 @@
 import axios from 'axios'
-import type { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios'
+import type { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { useUserStore } from '@/stores/user'
+import { isRetryableErrorCode, isRetryableHttpStatus } from '@/api/errorCode'
 import { isSuccessCode, isUnauthorizedError, resolveApiErrorMessage } from './errorCodes'
 
 // API响应结构
@@ -81,11 +82,11 @@ async function aesDecrypt(encryptedData: string, aesKeyBase64: string): Promise<
   if (parts.length !== 2) {
     throw new Error('加密数据格式错误')
   }
-  
+
   const iv = Uint8Array.from(atob(parts[0]), c => c.charCodeAt(0))
   const data = Uint8Array.from(atob(parts[1]), c => c.charCodeAt(0))
   const keyBytes = Uint8Array.from(atob(aesKeyBase64), c => c.charCodeAt(0))
-  
+
   // 导入AES密钥
   const aesKey = await crypto.subtle.importKey(
     'raw',
@@ -94,25 +95,25 @@ async function aesDecrypt(encryptedData: string, aesKeyBase64: string): Promise<
     false,
     ['decrypt']
   )
-  
+
   // 解密
   const decrypted = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv },
+    { name: 'AES-GCM', iv },
     aesKey,
     data
   )
-  
+
   return new TextDecoder().decode(decrypted)
 }
 
 // 解密响应数据
 async function decryptResponseData(data: string): Promise<any> {
   const config = await fetchCryptoConfig()
-  
+
   if (!config.aesKey) {
     return data
   }
-  
+
   try {
     const decryptedStr = await aesDecrypt(data, config.aesKey)
     return JSON.parse(decryptedStr)
@@ -131,22 +132,41 @@ const service: AxiosInstance = axios.create({
   timeout: 30000
 })
 
-// 请求拦截器
-service.interceptors.request.use(
-  (config) => {
-    const userStore = useUserStore()
-    if (userStore.token) {
-      config.headers['Authorization'] = userStore.token
-    }
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
-  }
-)
+// 401 单飞 logout（in-flight Promise pattern）
+let logoutPromise: Promise<void> | null = null
 
-// 防止重复 logout
-let isLoggingOut = false
+function performLogoutOnce(showToast: boolean): Promise<void> {
+  if (logoutPromise) return logoutPromise
+
+  logoutPromise = (async () => {
+    try {
+      if (showToast) {
+        window.$message?.error('当前用户登录已过期，请重新登录')
+      }
+      const userStore = useUserStore()
+      await userStore.logout()
+    } catch (error) {
+      console.error('logout 链路异常', error)
+    }
+  })().finally(() => {
+    logoutPromise = null
+  })
+
+  return logoutPromise
+}
+
+// 指数退避重试（仅 5xx / 网络错误，不重试 4xx 与 401）
+const RETRY_DELAYS = [1000, 2000, 4000]
+const MAX_RETRIES = 3
+
+interface RetryableInternalConfig extends InternalAxiosRequestConfig {
+  __retryCount?: number
+  _silent?: boolean
+}
+
+function sleep(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms))
+}
 
 function isLogoutRequest(config?: AxiosRequestConfig): boolean {
   return Boolean(config?.url?.includes('/auth/logout'))
@@ -164,19 +184,43 @@ function createApiError(message: string, payload: Omit<ApiError, 'name' | 'messa
 
 async function handleUnauthorized(config?: AxiosRequestConfig): Promise<ApiError> {
   const error = createApiError('登录已过期', { code: 401 })
-  if (isLoggingOut || isLogoutRequest(config)) {
-    return error
-  }
-  isLoggingOut = true
-  try {
-    window.$message?.error('当前用户登录已过期，请重新登录')
-    const userStore = useUserStore()
-    await userStore.logout()
-  } finally {
-    isLoggingOut = false
+  if (!isLogoutRequest(config)) {
+    await performLogoutOnce(true)
   }
   return error
 }
+
+function shouldRetry(error: AxiosError<ApiResponse>, cfg: RetryableInternalConfig): boolean {
+  const method = (cfg.method || 'get').toLowerCase()
+  // 仅对幂等方法重试，避免 POST/DELETE 重复提交
+  if (!['get', 'head', 'options'].includes(method)) return false
+
+  const count = cfg.__retryCount ?? 0
+  if (count >= MAX_RETRIES) return false
+
+  // 网络错误（无 response）与超时
+  if (!error.response) {
+    return error.code === 'ECONNABORTED' || error.code === 'ERR_NETWORK' || Boolean(error.message?.includes('timeout'))
+  }
+
+  const status = error.response.status
+  const bizCode = error.response.data?.code
+  return isRetryableHttpStatus(status) || isRetryableErrorCode(bizCode)
+}
+
+// 请求拦截器
+service.interceptors.request.use(
+  (config) => {
+    const userStore = useUserStore()
+    if (userStore.token) {
+      config.headers['Authorization'] = userStore.token
+    }
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
 
 // 响应拦截器
 service.interceptors.response.use(
@@ -189,14 +233,14 @@ service.interceptors.response.use(
         const reader = new FileReader()
         reader.onload = () => {
           try {
-            const err = JSON.parse(reader.result as string)
-            reject(createApiError(resolveApiErrorMessage(err, response.status), {
-              code: err?.code,
+            const payload = JSON.parse(reader.result as string)
+            reject(createApiError(resolveApiErrorMessage(payload, response.status), {
+              code: payload?.code,
               statusCode: response.status,
-              data: err
+              data: payload
             }))
           } catch {
-            reject(new Error('请求失败'))
+            reject(createApiError('请求失败', { statusCode: response.status }))
           }
         }
         reader.readAsText(blob)
@@ -204,7 +248,7 @@ service.interceptors.response.use(
     }
 
     const res = response.data
-    
+
     if (!isSuccessCode(res.code)) {
       if (isUnauthorizedError(res.code, response.status)) {
         return Promise.reject(await handleUnauthorized(response.config))
@@ -214,14 +258,14 @@ service.interceptors.response.use(
       if (!isLogoutRequest(response.config) && !isSilentRequest(response.config)) {
         window.$message?.error(message)
       }
-      
+
       return Promise.reject(createApiError(message, {
         code: res.code,
         statusCode: response.status,
         data: res
       }))
     }
-    
+
     // 检查响应数据是否是AES加密的，自动解密
     if (isAesEncryptedData(res.data)) {
       try {
@@ -231,10 +275,11 @@ service.interceptors.response.use(
         return res.data
       }
     }
-    
+
     return res.data
   },
-  async (error) => {
+  async (error: AxiosError<ApiResponse>) => {
+    const cfg = error.config as RetryableInternalConfig | undefined
     const statusCode = error.response?.status
     const payload = error.response?.data
     const code = payload?.code
@@ -243,7 +288,17 @@ service.interceptors.response.use(
       return Promise.reject(await handleUnauthorized(error.config))
     }
 
-    const message = resolveApiErrorMessage(payload, statusCode, error.message || '网络错误')
+    if (cfg && shouldRetry(error, cfg)) {
+      cfg.__retryCount = (cfg.__retryCount ?? 0) + 1
+      const delay = RETRY_DELAYS[cfg.__retryCount - 1] ?? RETRY_DELAYS[RETRY_DELAYS.length - 1]
+      await sleep(delay)
+      return service(cfg)
+    }
+
+    const retrySuffix = (isRetryableHttpStatus(statusCode) || isRetryableErrorCode(code))
+      ? `（已重试 ${cfg?.__retryCount ?? 0} 次）`
+      : ''
+    const message = resolveApiErrorMessage(payload, statusCode, error.message || '网络错误') + retrySuffix
     if (!isSilentRequest(error.config)) {
       window.$message?.error(message)
     }
@@ -278,6 +333,11 @@ export async function downloadBlob(path: string, filename: string): Promise<void
   link.download = filename || 'download'
   link.click()
   URL.revokeObjectURL(url)
+}
+
+/** 测试用：重置 logout 单飞状态（仅在单测中使用） */
+export function __resetLogoutPromiseForTest() {
+  logoutPromise = null
 }
 
 export default service

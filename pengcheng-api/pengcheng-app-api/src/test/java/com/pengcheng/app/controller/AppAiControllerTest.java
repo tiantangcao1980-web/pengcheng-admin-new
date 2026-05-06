@@ -76,7 +76,7 @@ class AppAiControllerTest {
         private Long lastProjectId;
 
         private StubAgentOrchestratorService() {
-            super(null, null, null, null, null, null, List.of(), null);
+            super(null, null, null, null, null, null, List.of(), null, null);
         }
 
         @Override

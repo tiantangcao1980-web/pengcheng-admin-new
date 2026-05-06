@@ -1,5 +1,6 @@
 package com.pengcheng.admin.controller.auth;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.crypto.digest.BCrypt;
@@ -159,6 +160,7 @@ public class AdminAuthController {
      * 退出登录
      */
     @PostMapping("/logout")
+    @SaCheckLogin
     public Result<Void> logout() {
         StpUtil.logout();
         return Result.ok();
@@ -168,6 +170,7 @@ public class AdminAuthController {
      * 获取当前用户信息
      */
     @GetMapping("/info")
+    @SaCheckLogin
     public Result<Map<String, Object>> info() {
         Long userId = StpUtil.getLoginIdAsLong();
         SysUser user = userService.getDetail(userId);
@@ -187,6 +190,7 @@ public class AdminAuthController {
      * 获取个人信息
      */
     @GetMapping("/profile")
+    @SaCheckLogin
     public Result<SysUser> profile() {
         Long userId = StpUtil.getLoginIdAsLong();
         return Result.ok(userService.getDetail(userId));
@@ -196,6 +200,7 @@ public class AdminAuthController {
      * 更新个人信息
      */
     @PutMapping("/profile")
+    @SaCheckLogin
     public Result<Void> updateProfile(@RequestBody SysUser user) {
         Long userId = StpUtil.getLoginIdAsLong();
         userService.updateProfile(userId, user);
@@ -206,6 +211,7 @@ public class AdminAuthController {
      * 修改密码
      */
     @PostMapping("/password")
+    @SaCheckLogin
     public Result<Void> updatePassword(@RequestBody PasswordRequest request) {
         configHelper.validatePassword(request.getNewPassword());
         Long userId = StpUtil.getLoginIdAsLong();

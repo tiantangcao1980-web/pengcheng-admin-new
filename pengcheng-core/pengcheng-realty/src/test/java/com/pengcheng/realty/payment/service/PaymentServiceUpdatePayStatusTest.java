@@ -3,6 +3,7 @@ package com.pengcheng.realty.payment.service;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pengcheng.common.result.PageResult;
+import com.pengcheng.realty.payment.config.PayProperties;
 import com.pengcheng.realty.payment.dto.PaymentQueryDTO;
 import com.pengcheng.realty.payment.dto.PaymentVO;
 import com.pengcheng.realty.payment.entity.PayNotifyLog;
@@ -25,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * P0-1 支付回调修复 · PaymentService.updatePayStatus 分支单元测试
+ * P0-1 支付回调修复 · PaymentService.updatePayStatus 分支单元测试。
  */
 @DisplayName("PaymentService.updatePayStatus — 支付回调核心分支")
 class PaymentServiceUpdatePayStatusTest {
@@ -48,23 +49,24 @@ class PaymentServiceUpdatePayStatusTest {
                 payNotifyLogMapper,
                 mock(com.pengcheng.realty.customer.mapper.CustomerDealMapper.class),
                 mock(com.pengcheng.realty.alliance.mapper.AllianceMapper.class),
-                publisher);
+                publisher,
+                new PayProperties());
     }
 
     private PaymentRequest approvedRequest(String orderNo, BigDecimal amount) {
-        PaymentRequest r = PaymentRequest.builder()
+        PaymentRequest request = PaymentRequest.builder()
                 .orderNo(orderNo)
                 .amount(amount)
                 .status(PaymentService.STATUS_APPROVED)
                 .payStatus(PaymentService.PAY_STATUS_UNPAID)
                 .build();
-        r.setId(1001L);
-        return r;
+        request.setId(1001L);
+        return request;
     }
 
     @Test
-    @DisplayName("订单不存在 → 返回 false 并写失败日志")
-    void whenOrderNotFound_returnsFalse() {
+    @DisplayName("订单不存在 -> 返回 false 并写失败日志")
+    void whenOrderNotFoundReturnsFalse() {
         when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(null);
 
         boolean ok = service.updatePayStatus("PAY001", "2099", "alipay",
@@ -78,11 +80,11 @@ class PaymentServiceUpdatePayStatusTest {
     }
 
     @Test
-    @DisplayName("订单已支付 → 返回 true 并标记 duplicate（幂等）")
-    void whenAlreadyPaid_returnsTrueAsDuplicate() {
-        PaymentRequest r = approvedRequest("PAY002", new BigDecimal("200.00"));
-        r.setPayStatus(PaymentService.PAY_STATUS_PAID);
-        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
+    @DisplayName("订单已支付 -> 返回 true 并标记 duplicate")
+    void whenAlreadyPaidReturnsTrueAsDuplicate() {
+        PaymentRequest request = approvedRequest("PAY002", new BigDecimal("200.00"));
+        request.setPayStatus(PaymentService.PAY_STATUS_PAID);
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
 
         boolean ok = service.updatePayStatus("PAY002", "TRADE-X", "wechat",
                 new BigDecimal("200.00"), "N-2", "raw");
@@ -95,11 +97,11 @@ class PaymentServiceUpdatePayStatusTest {
     }
 
     @Test
-    @DisplayName("未审批通过的订单 → 返回 false 拒绝入账")
-    void whenNotApproved_returnsFalse() {
-        PaymentRequest r = approvedRequest("PAY003", new BigDecimal("500.00"));
-        r.setStatus(PaymentService.STATUS_PENDING);
-        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
+    @DisplayName("未审批通过的订单 -> 返回 false 拒绝入账")
+    void whenNotApprovedReturnsFalse() {
+        PaymentRequest request = approvedRequest("PAY003", new BigDecimal("500.00"));
+        request.setStatus(PaymentService.STATUS_PENDING);
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
 
         boolean ok = service.updatePayStatus("PAY003", "TRADE-Y", "alipay",
                 new BigDecimal("500.00"), "N-3", "raw");
@@ -109,10 +111,10 @@ class PaymentServiceUpdatePayStatusTest {
     }
 
     @Test
-    @DisplayName("金额与订单不一致（>0.01 元）→ 返回 false")
-    void whenAmountMismatch_returnsFalse() {
-        PaymentRequest r = approvedRequest("PAY004", new BigDecimal("100.00"));
-        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
+    @DisplayName("金额与订单不一致（>0.01 元）-> 返回 false")
+    void whenAmountMismatchReturnsFalse() {
+        PaymentRequest request = approvedRequest("PAY004", new BigDecimal("100.00"));
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
 
         boolean ok = service.updatePayStatus("PAY004", "TRADE-Z", "wechat",
                 new BigDecimal("80.00"), "N-4", "raw");
@@ -122,18 +124,18 @@ class PaymentServiceUpdatePayStatusTest {
     }
 
     @Test
-    @DisplayName("正常回调 → 落库为已付并发布事件")
-    void whenValidCallback_marksPaidAndPublishesEvent() {
-        PaymentRequest r = approvedRequest("PAY005", new BigDecimal("1234.56"));
-        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
+    @DisplayName("正常回调 -> 落库为已付并发布事件")
+    void whenValidCallbackMarksPaidAndPublishesEvent() {
+        PaymentRequest request = approvedRequest("PAY005", new BigDecimal("1234.56"));
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
 
         boolean ok = service.updatePayStatus("PAY005", "TRADE-OK", "alipay",
                 new BigDecimal("1234.56"), "N-5", "raw");
 
         assertThat(ok).isTrue();
-        ArgumentCaptor<PaymentRequest> pr = ArgumentCaptor.forClass(PaymentRequest.class);
-        verify(paymentRequestMapper).updateById(pr.capture());
-        PaymentRequest updated = pr.getValue();
+        ArgumentCaptor<PaymentRequest> captor = ArgumentCaptor.forClass(PaymentRequest.class);
+        verify(paymentRequestMapper).updateById(captor.capture());
+        PaymentRequest updated = captor.getValue();
         assertThat(updated.getPayStatus()).isEqualTo(PaymentService.PAY_STATUS_PAID);
         assertThat(updated.getPayChannel()).isEqualTo("alipay");
         assertThat(updated.getThirdTradeNo()).isEqualTo("TRADE-OK");
@@ -142,10 +144,10 @@ class PaymentServiceUpdatePayStatusTest {
     }
 
     @Test
-    @DisplayName("notify_id 唯一索引重复 → 不中断主流程")
-    void whenDuplicateNotifyId_swallowed() {
-        PaymentRequest r = approvedRequest("PAY006", new BigDecimal("10.00"));
-        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
+    @DisplayName("notify_id 唯一索引重复 -> 不中断主流程")
+    void whenDuplicateNotifyIdSwallowed() {
+        PaymentRequest request = approvedRequest("PAY006", new BigDecimal("10.00"));
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
         doThrow(new DuplicateKeyException("dup")).when(payNotifyLogMapper).insert(any());
 
         boolean ok = service.updatePayStatus("PAY006", "TX", "wechat",
@@ -157,17 +159,17 @@ class PaymentServiceUpdatePayStatusTest {
 
     @Test
     @DisplayName("generateOrderNo 形如 PAYyyyyMMddHHmmss + 6 位随机")
-    void generateOrderNo_followsPattern() {
-        String n = service.generateOrderNo();
-        assertThat(n).hasSize(23).startsWith("PAY");
-        assertThat(n.substring(3)).matches("\\d{20}");
+    void generateOrderNoFollowsPattern() {
+        String orderNo = service.generateOrderNo();
+
+        assertThat(orderNo).hasSize(23).startsWith("PAY");
+        assertThat(orderNo.substring(3)).matches("\\d{20}");
     }
 
     @Test
     @DisplayName("付款申请分页查询必须走带数据权限的 Mapper 方法")
-    void pagePaymentRequests_usesDataScopeMapper() {
+    void pagePaymentRequestsUsesDataScopeMapper() {
         PaymentRequest request = approvedRequest("PAY007", new BigDecimal("88.00"));
-        request.setRelatedAllianceId(9L);
         Page<PaymentRequest> page = new Page<>(1, 10);
         page.setRecords(List.of(request));
         page.setTotal(1);
@@ -185,5 +187,43 @@ class PaymentServiceUpdatePayStatusTest {
         assertThat(result.getList()).hasSize(1);
         verify(paymentRequestMapper).selectPageWithScope(any(Page.class), any(Wrapper.class));
         verify(paymentRequestMapper, never()).selectPage(any(), any());
+    }
+
+    @Test
+    @DisplayName("BigDecimal 主路径 -> 保持回调语义")
+    void bigDecimalMainPathKeepsCallbackSemantics() {
+        PaymentRequest request = approvedRequest("PAY008", new BigDecimal("100.00"));
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
+
+        boolean ok = service.updatePayStatus("PAY008", "TRADE-BD", "alipay",
+                new BigDecimal("100.00"), "N-BD", "raw");
+
+        assertThat(ok).isTrue();
+        ArgumentCaptor<PaymentRequest> captor = ArgumentCaptor.forClass(PaymentRequest.class);
+        verify(paymentRequestMapper).updateById(captor.capture());
+        assertThat(captor.getValue().getPayStatus()).isEqualTo(PaymentService.PAY_STATUS_PAID);
+    }
+
+    @Test
+    @DisplayName("自定义 toleranceAmount=1.00 时 ±0.5 元差异视为合规")
+    void customToleranceWidensAcceptedRange() {
+        PayProperties relaxed = new PayProperties();
+        relaxed.setToleranceAmount(new BigDecimal("1.00"));
+        PaymentService relaxedService = new PaymentService(
+                paymentRequestMapper,
+                paymentApprovalMapper,
+                payNotifyLogMapper,
+                mock(com.pengcheng.realty.customer.mapper.CustomerDealMapper.class),
+                mock(com.pengcheng.realty.alliance.mapper.AllianceMapper.class),
+                publisher,
+                relaxed);
+
+        PaymentRequest request = approvedRequest("PAY009", new BigDecimal("100.00"));
+        when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(request);
+
+        boolean ok = relaxedService.updatePayStatus("PAY009", "TX", "wechat",
+                new BigDecimal("99.50"), "N-TOL", "raw");
+
+        assertThat(ok).isTrue();
     }
 }

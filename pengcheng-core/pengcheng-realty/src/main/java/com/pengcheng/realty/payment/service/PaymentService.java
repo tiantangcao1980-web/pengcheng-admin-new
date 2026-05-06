@@ -10,6 +10,7 @@ import com.pengcheng.realty.alliance.mapper.AllianceMapper;
 import com.pengcheng.realty.customer.entity.CustomerDeal;
 import com.pengcheng.realty.customer.mapper.CustomerDealMapper;
 import com.pengcheng.realty.common.exception.ApprovalFlowException;
+import com.pengcheng.realty.payment.config.PayProperties;
 import com.pengcheng.realty.payment.dto.*;
 import com.pengcheng.realty.payment.entity.PayNotifyLog;
 import com.pengcheng.realty.payment.entity.PaymentApproval;
@@ -19,13 +20,13 @@ import com.pengcheng.realty.payment.mapper.PaymentApprovalMapper;
 import com.pengcheng.realty.payment.mapper.PaymentRequestMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -45,6 +46,7 @@ public class PaymentService {
     private final CustomerDealMapper customerDealMapper;
     private final AllianceMapper allianceMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final PayProperties payProperties;
 
     private static final DateTimeFormatter ORDER_NO_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
@@ -79,11 +81,6 @@ public class PaymentService {
     public static final int APPROVAL_RESULT_PASS = 1;
     /** 审批结果：驳回 */
     public static final int APPROVAL_RESULT_REJECT = 2;
-
-    private static final BigDecimal DEFAULT_TOLERANCE_AMOUNT = BigDecimal.valueOf(1, 2);
-
-    @Value("${pay.tolerance-amount:0.01}")
-    private BigDecimal toleranceAmount = DEFAULT_TOLERANCE_AMOUNT;
 
     /**
      * 创建付款申请
@@ -225,10 +222,10 @@ public class PaymentService {
             return 1;
         }
         if (requestType == TYPE_EXPENSE) {
-            return amount.compareTo(new java.math.BigDecimal("5000")) <= 0 ? 1 : 2;
+            return amount.compareTo(payProperties.getExpenseApprovalThreshold()) <= 0 ? 1 : 2;
         } else {
             // 垫佣 or 预付佣
-            return amount.compareTo(new java.math.BigDecimal("50000")) <= 0 ? 2 : 3;
+            return amount.compareTo(payProperties.getCommissionApprovalThreshold()) <= 0 ? 2 : 3;
         }
     }
 
@@ -378,7 +375,7 @@ public class PaymentService {
     }
 
     /**
-     * 含审计上下文的回调处理重载。
+     * 含审计上下文的回调处理重载（BigDecimal 主路径）。
      *
      * @param notifyId   第三方通知ID（幂等键，可为 null 表示由调用方保证幂等）
      * @param rawPayload 原始回调报文，入审计库
@@ -396,7 +393,10 @@ public class PaymentService {
         if (channel == null || channel.isBlank()) {
             throw new IllegalArgumentException("支付渠道不能为空");
         }
-        BigDecimal amountBd = amount == null ? BigDecimal.ZERO : amount;
+        // 统一保留 2 位精度，避免后续比较出现 0.10 与 0.100000001 这类伪不一致
+        BigDecimal amountBd = amount == null
+                ? BigDecimal.ZERO
+                : amount.setScale(2, RoundingMode.HALF_UP);
 
         PaymentRequest request = paymentRequestMapper.selectOne(
                 new LambdaQueryWrapper<PaymentRequest>().eq(PaymentRequest::getOrderNo, orderNo));
@@ -425,9 +425,10 @@ public class PaymentService {
             return false;
         }
 
-        // 金额一致性校验（默认误差 1 分以内视为相等，可由配置覆盖）
+        // 金额一致性校验：容差从 pay.tolerance-amount 配置读取（默认 1 分）
+        BigDecimal toleranceAmount = effectiveToleranceAmount();
         if (request.getAmount() != null
-                && request.getAmount().subtract(amountBd).abs().compareTo(effectiveToleranceAmount()) > 0) {
+                && request.getAmount().subtract(amountBd).abs().compareTo(toleranceAmount) > 0) {
             log.error("[支付回调] 金额不一致：orderNo={}, expect={}, actual={}",
                     orderNo, request.getAmount(), amountBd);
             logNotify(notifyId, channel, orderNo, tradeNo, amountBd, rawPayload,
@@ -452,8 +453,9 @@ public class PaymentService {
     }
 
     private BigDecimal effectiveToleranceAmount() {
+        BigDecimal toleranceAmount = payProperties == null ? null : payProperties.getToleranceAmount();
         if (toleranceAmount == null || toleranceAmount.signum() < 0) {
-            return DEFAULT_TOLERANCE_AMOUNT;
+            return BigDecimal.valueOf(1, 2);
         }
         return toleranceAmount;
     }

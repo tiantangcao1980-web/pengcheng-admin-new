@@ -170,7 +170,8 @@ class PaymentCallbackIdempotencyTest {
     @Import({
             MybatisPlusConfig.class,
             DataPermissionInterceptor.class,
-            PaymentService.class
+            PaymentService.class,
+            com.pengcheng.realty.payment.config.PayProperties.class
     })
     static class TestApp {
 

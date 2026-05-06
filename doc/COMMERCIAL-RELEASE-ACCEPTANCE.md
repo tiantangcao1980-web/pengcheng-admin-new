@@ -4,11 +4,11 @@
 
 ## 1. 发布结论
 
-当前状态：具备商业试运行候选条件，但仍保留分支级风险。
+当前状态：具备商业试运行候选条件，PR #6 已在商业交付集成分支真实合入并通过自动化发布门禁。
 
 - 已闭环：账号/组织、OA、CRM 首发范围、AI Copilot/MCP、UniApp 移动办公、CI/CD 本地门禁。
 - 已自动化：后端测试、Web typecheck/build、UniApp API/原生能力核验、OpenSpec 严格校验、Docker Compose 静态配置冒烟、GitNexus 重新索引和变更影响分析。
-- 需人工确认：当前商业交付工作树 checkpoint、PR #6 或后继分支合并/显式替代、真实云环境部署、微信开发者工具上传/体验版、第三方 AI/支付密钥、客户现场账号和角色数据。
+- 需人工确认：集成分支推送/PR 处理、真实云环境部署、微信开发者工具上传/体验版、第三方 AI/支付密钥、客户现场账号和角色数据。
 
 ## 2. 交付门禁
 
@@ -21,7 +21,7 @@ openspec validate --all --strict --json
 node /Users/pengchengkeji/GitNexus/gitnexus/dist/cli/index.js analyze --force --skip-agents-md /Users/pengchengkeji/Documents/GitHub/pengcheng-admin
 ```
 
-GitNexus 重新索引后，还要通过 MCP 执行 `detect_changes(repo="pengcheng-admin", scope="all")` 并阅读影响面。若工作树包含历史批次的大量未提交变更，风险等级可能仍为 `critical`，此时以受影响文件、流程和已运行门禁解释风险，不把风险标签当成唯一结论。
+GitNexus 重新索引后，还要通过 MCP 或 CLI 执行 `detect_changes(repo="pengcheng-admin", scope="all")` / `detect-changes --scope all` 并阅读影响面。PR #6 集成分支当前风险等级为 `critical`，这是跨域大合并的正确结果；结论以受影响文件、流程和已运行门禁共同判断，不把风险标签当成唯一结论。
 
 ## 3. 运维验收
 

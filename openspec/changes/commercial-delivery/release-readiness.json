@@ -1,7 +1,7 @@
 {
   "release": {
     "name": "pengcheng-admin commercial delivery",
-    "status": "release-candidate-with-known-branch-risk",
+    "status": "release-candidate-integration-branch",
     "primaryEvidence": [
       "source-code",
       "openspec",
@@ -155,8 +155,8 @@
   "remainingRisks": [
     {
       "id": "pr6-merge",
-      "status": "open",
-      "description": "PR #6 equivalent payment/public-pool fixes have been ported and targeted-tested in /private/tmp/pengcheng-admin-gitnexus-pr6, but the PR or successor branch still needs an actual clean-history merge/rebase or explicit supersession decision after the active commercial-delivery worktree is checkpointed."
+      "status": "resolved-in-integration-branch",
+      "description": "PR #6 was merged onto the commercial delivery checkpoint in /private/tmp/pengcheng-admin-pr6-integration. Conflicts were resolved across payment precision, public-pool behavior, AI/MCP permissions and audit, Web request handling, UniApp mappings, and generated static assets. Full release gate passed and GitNexus reports the expected broad critical impact for the integration branch."
     },
     {
       "id": "live-environment-smoke",

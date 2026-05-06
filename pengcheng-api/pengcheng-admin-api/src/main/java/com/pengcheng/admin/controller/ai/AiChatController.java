@@ -81,6 +81,7 @@ public class AiChatController {
 
     /** 户型图分析 */
     @PostMapping("/analyze-floor-plan")
+    @SaCheckPermission("ai:multimodal:invoke")
     public Result<java.util.Map<String, String>> analyzeFloorPlan(@RequestBody java.util.Map<String, String> req) {
         if (multiModalService == null) return Result.fail("多模态 AI 服务未启用");
         String imageUrl = req.get("imageUrl");
@@ -91,6 +92,7 @@ public class AiChatController {
 
     /** 证件 OCR */
     @PostMapping("/ocr")
+    @SaCheckPermission("ai:multimodal:invoke")
     public Result<java.util.Map<String, String>> ocr(@RequestBody java.util.Map<String, String> req) {
         if (multiModalService == null) return Result.fail("多模态 AI 服务未启用");
         String imageUrl = req.get("imageUrl");
@@ -101,6 +103,7 @@ public class AiChatController {
 
     /** 语音转写 */
     @PostMapping("/transcribe")
+    @SaCheckPermission("ai:multimodal:invoke")
     public Result<java.util.Map<String, String>> transcribe(@RequestBody java.util.Map<String, String> req) {
         if (multiModalService == null) return Result.fail("多模态 AI 服务未启用");
         String audioUrl = req.get("audioUrl");

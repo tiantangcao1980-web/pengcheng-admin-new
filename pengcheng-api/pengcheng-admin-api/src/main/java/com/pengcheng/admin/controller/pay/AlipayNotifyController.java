@@ -67,11 +67,15 @@ public class AlipayNotifyController {
 
         boolean ok;
         try {
+            // 直接用 BigDecimal 字符串构造，避免浮点转换造成精度损失。
+            BigDecimal totalAmount = result.getTotalAmount() == null
+                    ? BigDecimal.ZERO
+                    : new BigDecimal(result.getTotalAmount());
             ok = paymentService.updatePayStatus(
                     result.getOutTradeNo(),
                     result.getTradeNo(),
                     "alipay",
-                    new BigDecimal(result.getTotalAmount()),
+                    totalAmount,
                     result.getNotifyId(),
                     params.toString());
         } catch (Exception e) {
@@ -116,6 +120,7 @@ public class AlipayNotifyController {
     public static class RefundRequest {
         private String outTradeNo;
         private String outRefundNo;
+        /** 退款金额（元）。仅接受 BigDecimal，避免浮点精度损失。 */
         private BigDecimal amount;
         private String reason;
     }

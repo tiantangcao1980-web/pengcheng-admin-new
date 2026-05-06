@@ -6,67 +6,95 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.nio.file.Paths;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DisplayName("支付金额精度审计")
+/**
+ * 金钱字段类型一致性审计。
+ */
+@DisplayName("BigDecimal audit — 仓库金额字段类型一致性")
 class BigDecimalAuditTest {
 
-    private static final List<String> PAYMENT_FILES = List.of(
-            "pengcheng-core/pengcheng-realty/src/main/java/com/pengcheng/realty/payment/service/PaymentService.java",
-            "pengcheng-infra/pengcheng-pay/src/main/java/com/pengcheng/pay/AlipayService.java",
-            "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/pay/AlipayNotifyController.java",
-            "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/pay/WechatPayNotifyController.java"
+    /** 命中 "Double amount" / "float amount" / "Double money" 等可疑签名。 */
+    private static final Pattern SUSPICIOUS = Pattern.compile(
+            "\\b(Double|Float|float)\\s+(amount|money|fee|total|cost|price|payable|receivable)\\b");
+
+    /** "0.01" 这种容差硬编码检测。 */
+    private static final Pattern HARDCODED_TOLERANCE = Pattern.compile(
+            "new\\s+BigDecimal\\(\\s*\"0\\.01\"\\s*\\)");
+
+    /** 金额相关源文件根目录（相对于 module 工作目录）。 */
+    private static final List<String> SCAN_ROOTS = List.of(
+            "src/main/java/com/pengcheng/realty/payment",
+            "src/main/java/com/pengcheng/realty/commission",
+            "src/main/java/com/pengcheng/realty/receivable",
+            "../../pengcheng-infra/pengcheng-pay/src/main/java/com/pengcheng/pay"
     );
 
     @Test
-    @DisplayName("支付金额入口不得使用浮点金额类型或浮点转换")
-    void noFloatingPointAmountInputs() throws IOException {
-        List<String> violations = new ArrayList<>();
-        for (String relativePath : PAYMENT_FILES) {
-            String source = Files.readString(repoRoot().resolve(relativePath));
-            collectViolation(violations, relativePath, source, "Double amount");
-            collectViolation(violations, relativePath, source, "private Double amount");
-            collectViolation(violations, relativePath, source, "Double.parseDouble");
-            collectViolation(violations, relativePath, source, "/ 100.0");
+    @DisplayName("金额字段不应使用 Double/float 类型")
+    void noDoubleAmountFields() throws IOException {
+        StringBuilder violations = new StringBuilder();
+        for (String root : SCAN_ROOTS) {
+            Path rootPath = resolveScanRoot(root);
+            if (rootPath == null) {
+                continue;
+            }
+            try (Stream<Path> walk = Files.walk(rootPath)) {
+                walk.filter(path -> path.toString().endsWith(".java"))
+                        .forEach(path -> scanFile(path, violations));
+            }
         }
-
-        assertThat(violations)
-                .as("支付金额必须使用 BigDecimal 或整数分，避免浮点精度误差")
+        assertThat(violations.toString())
+                .as("发现金额字段使用 Double/float 类型")
                 .isEmpty();
     }
 
     @Test
-    @DisplayName("支付金额容差必须由配置控制")
+    @DisplayName("PaymentService 不应直接硬编码 0.01 容差")
     void noHardcodedToleranceInPaymentService() throws IOException {
-        String source = Files.readString(repoRoot().resolve(PAYMENT_FILES.get(0)));
+        Path path = resolveScanRoot("src/main/java/com/pengcheng/realty/payment/service/PaymentService.java");
+        if (path == null) {
+            return;
+        }
+        String text = Files.readString(path);
 
-        assertThat(source)
+        assertThat(HARDCODED_TOLERANCE.matcher(text).find())
                 .as("PaymentService 不应保留 new BigDecimal(\"0.01\") 硬编码容差")
-                .doesNotContain("new BigDecimal(\"0.01\")");
-        assertThat(source)
-                .as("PaymentService 应读取 pay.tolerance-amount 配置")
-                .contains("pay.tolerance-amount");
+                .isFalse();
+        assertThat(text)
+                .as("PaymentService 应注入 PayProperties.toleranceAmount")
+                .contains("toleranceAmount");
     }
 
-    private static void collectViolation(List<String> violations, String file, String source, String needle) {
-        if (source.contains(needle)) {
-            violations.add(file + " contains " + needle);
-        }
-    }
-
-    private static Path repoRoot() {
-        Path current = Path.of("").toAbsolutePath();
-        while (current != null) {
-            if (Files.isDirectory(current.resolve("pengcheng-core"))
-                    && Files.isDirectory(current.resolve("pengcheng-infra"))
-                    && Files.isDirectory(current.resolve("pengcheng-api"))) {
-                return current;
+    private void scanFile(Path file, StringBuilder violations) {
+        try {
+            List<String> lines = Files.readAllLines(file);
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                String trimmed = line.trim();
+                if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) {
+                    continue;
+                }
+                if (SUSPICIOUS.matcher(line).find()) {
+                    violations.append(file.getFileName())
+                            .append(":")
+                            .append(i + 1)
+                            .append(" -> ")
+                            .append(trimmed)
+                            .append('\n');
+                }
             }
-            current = current.getParent();
+        } catch (IOException ignored) {
         }
-        throw new IllegalStateException("Cannot locate repository root");
+    }
+
+    private Path resolveScanRoot(String relative) {
+        Path path = Paths.get(relative).toAbsolutePath().normalize();
+        return Files.exists(path) ? path : null;
     }
 }

@@ -24,8 +24,8 @@
 - [x] Verify current main public-pool claim behavior stays green.
 - [x] Re-run `bash scripts/verify-local.sh` until green on the active main worktree.
 - [x] Port/recheck equivalent payment and public-pool fixes before merging PR #6 or a successor branch.
-- [ ] Resolve PR #6 merge conflicts.
-- [ ] Re-run GitNexus `detect-changes` after conflict resolution.
+- [x] Resolve PR #6 merge conflicts.
+- [x] Re-run GitNexus `detect-changes` after conflict resolution.
 
 ## Lane 1: Commercial MVP Foundation
 
@@ -415,3 +415,17 @@ Acceptance:
 - The PR #6 worktree is re-indexed by GitNexus and `detect_changes(scope="all")` is reviewed.
 
 Status: completed in the isolated PR #6 worktree; targeted Maven tests passed, `git diff --check` passed, GitNexus re-indexed the worktree with `21,020 nodes | 43,473 edges | 797 clusters | 300 flows`, and MCP `detect_changes` reported `changed_files=4`, `changed_count=17`, `affected_count=0`, `risk_level=low`. A read-only merge-tree check against the committed `main` base did not surface conflict markers, but the actual PR merge remains pending because the active main worktree still contains the uncommitted commercial-delivery batch stack.
+
+## Current Twenty-Sixth Development Batch
+
+Batch objective: integrate PR #6 onto the commercial-delivery checkpoint and verify the successor branch as the release candidate.
+
+Acceptance:
+
+- `claude/strange-jang-d30e1a` is merged into `codex/commercial-delivery-pr6-integration` from checkpoint commit `1ae8719`.
+- Conflict markers are cleared and resolved files preserve the stricter commercial delivery gates, permission checks, BigDecimal payment handling, scoped mapper behavior, AI/MCP audit rules, Web request contract, UniApp route/API mappings, and generated static build output.
+- `AppAiControllerTest` is updated for the current `AgentOrchestratorService` constructor.
+- `bash scripts/release-check.sh` passes on the integration worktree.
+- GitNexus re-indexes `/private/tmp/pengcheng-admin-pr6-integration` and `detect-changes --scope all` is reviewed.
+
+Status: completed on the integration worktree; release-check passed, OpenSpec strict validation passed, GitNexus final force-analysis observations are around `21.8k nodes | 44.9k edges | 850 clusters | 300 flows`, and `detect-changes --scope all --repo /private/tmp/pengcheng-admin-pr6-integration` reported `399 files`, `2617 symbols`, `164 affected processes`, and `risk_level=critical`. The critical risk level is expected for the broad PR #6 integration and generated static bundle refresh, and is accepted only together with the full green release gate.

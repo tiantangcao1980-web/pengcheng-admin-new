@@ -14,30 +14,30 @@ This specification is the pre-development contract for the `/goal`:
 
 Last calibrated on 2026-05-06.
 
-GitNexus main index:
+GitNexus checkpoint index:
 
 - Repo alias: `pengcheng-admin`
-- Commit: `60542ae`
-- Files: `1043`
-- Symbols: `18629`
-- Edges: `38815`
-- Clusters: `721`
+- Commit: `1ae8719`
+- Files: `1080`
+- Symbols: `19433`
+- Edges: `40235`
+- Clusters: `774`
 - Processes: `300`
-- Status: up to date
-- Diff impact: no indexed code changes detected
+- Status: checkpointed on `codex/commercial-delivery-checkpoint`
+- Diff impact: checkpoint release gate passed before PR integration
 
-GitNexus PR #6 index:
+GitNexus PR #6 integration index:
 
-- Repo alias: `pengcheng-admin-pr6`
-- Worktree: `/tmp/pengcheng-admin-gitnexus-pr6`
-- Commit: `46ed0fa`
-- Files: `1169`
-- Symbols: `21037`
-- Edges: `43463`
-- Clusters: `813`
+- Repo alias: `pengcheng-admin` at `/private/tmp/pengcheng-admin-pr6-integration`
+- Worktree: `/private/tmp/pengcheng-admin-pr6-integration`
+- Base commit: `1ae8719`
+- Files: `1210`
+- Symbols: final force-analysis observations around `21.8k`
+- Edges: final force-analysis observations around `44.9k`
+- Clusters: final force-analysis observations around `850`
 - Processes: `300`
-- Compare against main: `284 files changed`, `20839 insertions`, `1537 deletions`
-- GitNexus impact: `2590` changed symbols, `163` affected processes, risk `critical`
+- Status: up to date after real PR #6 merge conflict resolution; use `gitnexus status` as the authority for commit freshness because force-analysis clustering can vary slightly between runs
+- GitNexus impact: `399 files changed`, `2617` changed symbols, `164` affected processes, risk `critical`
 
 CLI code scan, excluding generated static bundle and dependency/build outputs:
 
@@ -93,20 +93,19 @@ Incomplete or weakly verified:
 
 ## Current Hard Blockers
 
-PR #6 cannot be treated as releasable until `scripts/verify-local.sh` passes.
+No automated release-gate blocker is open on the PR #6 integration worktree.
 
-Observed failures:
+Resolved integration blockers:
 
-- `BigDecimalAuditTest.noDoubleAmountFields`
-  - `PaymentService.java` still uses `Double amount`.
-  - `AlipayService.java` still uses `Double amount`.
-  - `AlipayNotifyController` also exposes an amount `Double` in code scan and should be reviewed.
-- `BigDecimalAuditTest.noHardcodedToleranceInPaymentService`
-  - `PaymentService` still has hard-coded `new BigDecimal("0.01")`.
-- `CustomerPoolServiceTest.claimFromPublicPoolClaimsCustomer`
-  - Expected public-pool claim side effect count differs from actual.
-- `CustomerPoolServiceTest.claimFromPublicPoolRejectsNonPublicCustomer`
-  - Non-public customer claim is not rejected as expected.
+- PR #6 payment precision blockers are resolved through BigDecimal-only callback/refund paths and configurable payment tolerance.
+- PR #6 public-pool claim behavior is covered by the existing mainline service tests and integration release gate.
+- AI chat/MCP controller permission and audit conflicts are resolved with explicit `ai:chat:list`, `ai:mcp:list`, `ai:mcp:execute`, and `ai:mcp:manage` checks.
+- Web request handling, MCP UI permissions, customer export, message notice state, scoped mappers, and generated static assets are aligned with the integrated code.
+
+Remaining non-automatable release risks:
+
+- Live cloud deployment, real third-party AI/payment keys, WeChat upload or experience-version checks, and customer/operator signoff still require a real environment.
+- GitNexus correctly reports `critical` impact for the integration branch because PR #6 is a broad product/security/UX merge; that risk is accepted only together with the green full release gate.
 
 ## Development Rule
 
