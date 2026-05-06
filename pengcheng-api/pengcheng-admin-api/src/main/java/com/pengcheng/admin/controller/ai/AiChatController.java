@@ -1,5 +1,6 @@
 package com.pengcheng.admin.controller.ai;
 
+import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.pengcheng.ai.orchestration.AgentOrchestratorService;
 import com.pengcheng.ai.orchestration.AgentScene;
 import com.pengcheng.ai.orchestration.OrchestratedChatResult;
@@ -36,6 +37,7 @@ public class AiChatController {
      * @return 对话结果（包含内容和展示类型）
      */
     @PostMapping
+    @SaCheckPermission("ai:chat:list")
     @Log(title = "AI对话", businessType = BusinessType.OTHER)
     public Result<ChatResponse> chat(@RequestBody ChatRequest request) {
         if (request.message() == null || request.message().isBlank()) {
@@ -48,6 +50,7 @@ public class AiChatController {
                 request.projectId()
         );
         return Result.ok(new ChatResponse(
+                result.content(),
                 result.content(),
                 result.displayType(),
                 result.conversationId(),
@@ -63,6 +66,7 @@ public class AiChatController {
      * @return SSE 流式响应
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @SaCheckPermission("ai:chat:list")
     public Flux<String> streamChat(@RequestBody ChatRequest request) {
         if (request.message() == null || request.message().isBlank()) {
             return Flux.just("消息内容不能为空");
@@ -116,6 +120,7 @@ public class AiChatController {
      */
     public record ChatResponse(
             String content,
+            String reply,
             String displayType,
             String conversationId,
             String routedAgent,

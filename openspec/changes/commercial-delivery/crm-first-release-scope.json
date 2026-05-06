@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "scope": "crm-first-commercial-release",
+  "firstRelease": {
+    "leadEntity": {
+      "status": "deferred",
+      "decision": "Use the existing customer lifecycle as the first-release lead model instead of adding a separate lead table or module.",
+      "currentModel": [
+        "Customer.status=1 represents reported or early-stage customer intent.",
+        "Customer.status=2 represents visited customer intent.",
+        "Customer.status=3 represents closed deal customer intent.",
+        "Customer.poolType distinguishes public-pool and private-pool ownership.",
+        "CustomerDuplicateChecker and protection period rules guard duplicate reports."
+      ],
+      "requiredBeforeEnablement": [
+        "Lead ownership and conversion rules",
+        "Lead-to-customer migration and audit policy",
+        "Data-scope rules for lead list and conversion",
+        "Web and mobile navigation and API contracts",
+        "Regression tests for duplicate lead conversion and customer protection"
+      ]
+    },
+    "customFields": {
+      "status": "fixed-field-scope",
+      "decision": "Use fixed Customer, CustomerVisit, CustomerDeal, Project, Alliance, Commission, Payment, and Receivable fields for the first release.",
+      "fixedCustomerFields": [
+        "reportNo",
+        "customerName",
+        "phone",
+        "phoneMasked",
+        "visitCount",
+        "visitTime",
+        "allianceId",
+        "agentName",
+        "agentPhone",
+        "status",
+        "poolType",
+        "protectionExpireTime",
+        "lastFollowTime",
+        "dealProbability",
+        "creatorId"
+      ],
+      "requiredBeforeEnablement": [
+        "Field schema table and versioning",
+        "Per-field permission and data-scope interaction",
+        "Validation rules and field type registry",
+        "Import/export mapping for dynamic fields",
+        "Frontend form rendering and audit trail tests"
+      ]
+    },
+    "bulkCustomerImport": {
+      "status": "deferred-until-preflight-and-merge-rules",
+      "enabledWriteEndpoints": [],
+      "preEnableDesign": {
+        "staging": [
+          "Upload files into a staging table or transient review job before writing Customer records.",
+          "Validate required fixed fields and normalize phone numbers before duplicate matching.",
+          "Show row-level validation errors without mutating CRM records."
+        ],
+        "duplicateResolution": [
+          "Match duplicates by normalized phone plus project under active protection period first.",
+          "Then match by normalized phone across public and private pools for operator review.",
+          "Never expose raw phone values in preview or export artifacts.",
+          "Classify each row as create, duplicate-protected, duplicate-public-pool, duplicate-private-pool, or invalid."
+        ],
+        "conflictHandling": [
+          "Protected duplicates are blocked unless the owner or administrator explicitly releases or merges them.",
+          "Public-pool duplicates require an explicit claim or skip decision.",
+          "Private-pool duplicates require owner-aware merge approval and must preserve existing protection metadata.",
+          "Invalid rows are skipped and reported; one bad row must not roll back accepted independent rows."
+        ],
+        "ownershipMergeWorkflow": [
+          "The reviewer selects create, skip, claim public-pool customer, or request owner merge for each conflict.",
+          "Merge requests preserve original owner, creator, protection expiry, pool event log, visits, and deals unless a field-level decision says otherwise.",
+          "Every accepted row writes an operation/audit record with source file, row number, reviewer, action, and target customer ID."
+        ],
+        "testRequirements": [
+          "Duplicate protected customer import is rejected.",
+          "Public-pool duplicate import cannot silently assign ownership.",
+          "Private-pool duplicate import cannot overwrite owner or protection metadata.",
+          "Mixed valid and invalid rows produce deterministic per-row results.",
+          "Preview and result exports mask phone values."
+        ]
+      }
+    }
+  }
+}

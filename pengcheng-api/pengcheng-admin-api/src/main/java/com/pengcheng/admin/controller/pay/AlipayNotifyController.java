@@ -10,12 +10,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.Map;
 
 /**
  * 支付宝回调通知控制器
  * <p>
- * 迁自 temp-disabled，搭配 {@link PaymentService#updatePayStatus(String, String, String, Double, String, String)}。
+ * 迁自 temp-disabled，搭配 {@link PaymentService#updatePayStatus(String, String, String, BigDecimal, String, String)}。
  * 幂等策略：
  * <ol>
  *   <li>{@link AlipayVerifyService#isProcessed(String)} 本地缓存/库去重</li>
@@ -70,7 +71,7 @@ public class AlipayNotifyController {
                     result.getOutTradeNo(),
                     result.getTradeNo(),
                     "alipay",
-                    Double.parseDouble(result.getTotalAmount()),
+                    new BigDecimal(result.getTotalAmount()),
                     result.getNotifyId(),
                     params.toString());
         } catch (Exception e) {
@@ -115,7 +116,7 @@ public class AlipayNotifyController {
     public static class RefundRequest {
         private String outTradeNo;
         private String outRefundNo;
-        private Double amount;
+        private BigDecimal amount;
         private String reason;
     }
 }

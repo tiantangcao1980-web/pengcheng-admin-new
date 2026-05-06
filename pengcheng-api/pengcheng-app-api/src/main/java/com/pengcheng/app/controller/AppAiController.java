@@ -65,6 +65,7 @@ public class AppAiController {
 
             AiChatVO vo = AiChatVO.builder()
                     .reply(chatResult.content())
+                    .content(chatResult.content())
                     .conversationId(chatResult.conversationId())
                     .displayType(chatResult.displayType())
                     .routedAgent(chatResult.routedAgent())

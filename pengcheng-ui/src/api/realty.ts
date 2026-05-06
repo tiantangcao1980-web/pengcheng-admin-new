@@ -394,6 +394,7 @@ export interface DashboardRankingRecord {
 
 export interface AiChatRecord {
   content: string
+  reply?: string
   displayType: 'table' | 'chart' | 'text'
   conversationId?: string
   routedAgent?: string
@@ -761,7 +762,7 @@ export const realtyApi = {
 
   // ---------- AI 对话（对接 /admin/ai/chat） ----------
   aiChat(message: string, conversationId?: string, projectId?: number) {
-    return request<AiChatRecord & { conversationId?: string; routedAgent?: string; structuredData?: Record<string, unknown> }>({
+    return request<AiChatRecord>({
       url: '/admin/ai/chat',
       method: 'post',
       data: { message, conversationId: conversationId || null, projectId: projectId || null }

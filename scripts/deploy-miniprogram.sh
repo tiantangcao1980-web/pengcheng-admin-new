@@ -1,11 +1,11 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # ============================================================
 # MasterLife 小程序自动化部署脚本
 # 功能：编译、上传、备份小程序代码
 # ============================================================
 
-set -e
+set -euo pipefail
 
 # 颜色定义
 RED='\033[0;31m'
@@ -15,7 +15,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # 配置变量
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 UNIPROJECT_DIR="${PROJECT_ROOT}/pengcheng-uniapp"
 DIST_DIR="${UNIPROJECT_DIR}/unpackage/dist/mp-weixin"
 BACKUP_DIR="${PROJECT_ROOT}/backups/mp-weixin"
@@ -27,6 +27,7 @@ log() {
     shift
     local message="$*"
     local timestamp=$(date '+%Y-%m-%d %H:%M:%S')
+    mkdir -p "$(dirname "${LOG_FILE}")"
     echo -e "${timestamp} [${level}] ${message}" | tee -a "${LOG_FILE}"
 }
 

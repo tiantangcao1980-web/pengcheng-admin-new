@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
@@ -60,6 +61,7 @@ public class CustomerService {
     /** 默认保护期天数 */
     private static final int DEFAULT_PROTECTION_DAYS = 3;
     private static final DateTimeFormatter REPORT_NO_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS");
+    private static final DateTimeFormatter CSV_DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final AtomicLong REPORT_NO_SEQUENCE = new AtomicLong();
 
     /**
@@ -161,40 +163,47 @@ public class CustomerService {
      * 分页查询客户列表（带数据权限）
      */
     public PageResult<CustomerVO> pageCustomers(CustomerQueryDTO query) {
-        LambdaQueryWrapper<Customer> wrapper = new LambdaQueryWrapper<>();
-
-        if (StringUtils.hasText(query.getCustomerName())) {
-            wrapper.like(Customer::getCustomerName, query.getCustomerName());
-        }
-        if (StringUtils.hasText(query.getPhone())) {
-            wrapper.like(Customer::getPhoneMasked, query.getPhone());
-        }
-        if (query.getAllianceId() != null) {
-            wrapper.eq(Customer::getAllianceId, query.getAllianceId());
-        }
-        if (query.getStatus() != null) {
-            wrapper.eq(Customer::getStatus, query.getStatus());
-        }
-        if (query.getStartTime() != null) {
-            wrapper.ge(Customer::getCreateTime, query.getStartTime());
-        }
-        if (query.getEndTime() != null) {
-            wrapper.le(Customer::getCreateTime, query.getEndTime());
-        }
-        // 项目筛选：通过子查询 customer_project 中间表
-        if (query.getProjectId() != null) {
-            wrapper.inSql(Customer::getId,
-                    "SELECT customer_id FROM customer_project WHERE project_id = " + query.getProjectId());
-        }
-        wrapper.orderByDesc(Customer::getCreateTime);
+        CustomerQueryDTO effectiveQuery = normalizeQuery(query);
+        LambdaQueryWrapper<Customer> wrapper = buildCustomerQueryWrapper(effectiveQuery, false);
 
         IPage<Customer> page = customerMapper.selectPageWithScope(
-                new Page<>(query.getPage(), query.getPageSize()), wrapper);
+                new Page<>(effectiveQuery.getPage(), effectiveQuery.getPageSize()), wrapper);
 
         List<CustomerVO> voList = page.getRecords().stream()
                 .map(CustomerVO::fromEntity)
                 .toList();
         return PageResult.of(voList, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * 导出当前筛选客户列表（带数据权限、仅输出脱敏联系方式）
+     */
+    public byte[] exportCustomersCsv(CustomerQueryDTO query) {
+        CustomerQueryDTO effectiveQuery = normalizeQuery(query);
+        List<Customer> customers = customerMapper.selectListWithScope(buildCustomerQueryWrapper(effectiveQuery, false));
+
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        appendCsvRow(csv, "报备编号", "客户姓氏", "联系方式", "带看人数", "带看时间", "联盟商ID", "经纪人",
+                "经纪人联系方式", "客户状态", "池类型", "保护期到期", "最后跟进", "成交概率", "创建时间");
+        for (Customer customer : customers) {
+            CustomerVO vo = CustomerVO.fromEntity(customer);
+            appendCsvRow(csv,
+                    vo.getReportNo(),
+                    vo.getCustomerName(),
+                    vo.getPhoneMasked(),
+                    formatValue(vo.getVisitCount()),
+                    formatDateTime(vo.getVisitTime()),
+                    formatValue(vo.getAllianceId()),
+                    vo.getAgentName(),
+                    vo.getAgentPhoneMasked(),
+                    formatCustomerStatus(vo.getStatus()),
+                    formatPoolType(vo.getPoolType()),
+                    formatDateTime(vo.getProtectionExpireTime()),
+                    formatDateTime(vo.getLastFollowTime()),
+                    formatValue(vo.getDealProbability()),
+                    formatDateTime(vo.getCreateTime()));
+        }
+        return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     /**
@@ -292,13 +301,33 @@ public class CustomerService {
      * 公海池客户分页查询
      */
     public PageResult<CustomerVO> publicPoolPage(CustomerQueryDTO query) {
+        CustomerQueryDTO effectiveQuery = normalizeQuery(query);
+        LambdaQueryWrapper<Customer> wrapper = buildCustomerQueryWrapper(effectiveQuery, true);
+
+        IPage<Customer> page = customerMapper.selectPageWithScope(
+                new Page<>(effectiveQuery.getPage(), effectiveQuery.getPageSize()), wrapper);
+
+        List<CustomerVO> voList = page.getRecords().stream()
+                .map(CustomerVO::fromEntity)
+                .toList();
+        return PageResult.of(voList, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    private CustomerQueryDTO normalizeQuery(CustomerQueryDTO query) {
+        return query == null ? new CustomerQueryDTO() : query;
+    }
+
+    private LambdaQueryWrapper<Customer> buildCustomerQueryWrapper(CustomerQueryDTO query, boolean publicPoolOnly) {
         LambdaQueryWrapper<Customer> wrapper = new LambdaQueryWrapper<>();
 
-        // 只查询公海池客户
-        wrapper.eq(Customer::getPoolType, 1);
-
+        if (publicPoolOnly) {
+            wrapper.eq(Customer::getPoolType, 1);
+        }
         if (StringUtils.hasText(query.getCustomerName())) {
             wrapper.like(Customer::getCustomerName, query.getCustomerName());
+        }
+        if (StringUtils.hasText(query.getPhone())) {
+            wrapper.like(Customer::getPhoneMasked, query.getPhone());
         }
         if (query.getStatus() != null) {
             wrapper.eq(Customer::getStatus, query.getStatus());
@@ -306,19 +335,76 @@ public class CustomerService {
         if (query.getAllianceId() != null) {
             wrapper.eq(Customer::getAllianceId, query.getAllianceId());
         }
+        if (query.getStartTime() != null) {
+            wrapper.ge(Customer::getCreateTime, query.getStartTime());
+        }
+        if (query.getEndTime() != null) {
+            wrapper.le(Customer::getCreateTime, query.getEndTime());
+        }
         if (query.getProjectId() != null) {
             wrapper.inSql(Customer::getId,
                     "SELECT customer_id FROM customer_project WHERE project_id = " + query.getProjectId());
         }
         wrapper.orderByDesc(Customer::getCreateTime);
+        return wrapper;
+    }
 
-        IPage<Customer> page = customerMapper.selectPageWithScope(
-                new Page<>(query.getPage(), query.getPageSize()), wrapper);
+    private void appendCsvRow(StringBuilder csv, String... values) {
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) {
+                csv.append(',');
+            }
+            csv.append(escapeCsv(values[i]));
+        }
+        csv.append("\r\n");
+    }
 
-        List<CustomerVO> voList = page.getRecords().stream()
-                .map(CustomerVO::fromEntity)
-                .toList();
-        return PageResult.of(voList, page.getTotal(), page.getCurrent(), page.getSize());
+    private String escapeCsv(String value) {
+        if (value == null) {
+            return "";
+        }
+        String escaped = value.replace("\"", "\"\"");
+        if (escaped.contains(",") || escaped.contains("\"") || escaped.contains("\n") || escaped.contains("\r")) {
+            return "\"" + escaped + "\"";
+        }
+        return escaped;
+    }
+
+    private String formatDateTime(LocalDateTime value) {
+        return value == null ? "" : value.format(CSV_DATE_TIME_FORMATTER);
+    }
+
+    private String formatValue(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    private String formatCustomerStatus(Integer status) {
+        if (status == null) {
+            return "";
+        }
+        if (status == 1) {
+            return "已报备";
+        }
+        if (status == 2) {
+            return "已到访";
+        }
+        if (status == 3) {
+            return "已成交";
+        }
+        return String.valueOf(status);
+    }
+
+    private String formatPoolType(Integer poolType) {
+        if (poolType == null) {
+            return "";
+        }
+        if (poolType == 1) {
+            return "公海";
+        }
+        if (poolType == 2) {
+            return "私海";
+        }
+        return String.valueOf(poolType);
     }
 
     /**

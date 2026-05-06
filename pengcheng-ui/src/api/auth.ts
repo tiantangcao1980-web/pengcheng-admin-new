@@ -15,6 +15,7 @@ export interface RegisterParams {
   username: string
   password: string
   nickname?: string
+  companyName?: string
   email?: string
   phone?: string
   uuid?: string

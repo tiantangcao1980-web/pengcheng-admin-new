@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.pengcheng.app.dto.AppCompensateDTO;
 import com.pengcheng.app.dto.AppLeaveDTO;
 import com.pengcheng.app.dto.LeaveRecordVO;
+import com.pengcheng.common.exception.BizErrorCode;
 import com.pengcheng.common.result.PageResult;
 import com.pengcheng.common.result.Result;
 import com.pengcheng.hr.attendance.dto.LeaveRequestDTO;
@@ -41,6 +42,9 @@ public class AppLeaveController {
      */
     @PostMapping("/apply")
     public Result<Long> apply(@RequestBody AppLeaveDTO dto) {
+        if (dto == null) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "请假申请不能为空");
+        }
         Long userId = StpUtil.getLoginIdAsLong();
 
         LeaveRequestDTO requestDTO = LeaveRequestDTO.builder()
@@ -61,6 +65,9 @@ public class AppLeaveController {
      */
     @PostMapping("/compensate")
     public Result<Long> compensate(@RequestBody AppCompensateDTO dto) {
+        if (dto == null) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "调休申请不能为空");
+        }
         Long userId = StpUtil.getLoginIdAsLong();
         Long requestId = attendanceService.submitCompensateRequest(
                 userId, dto.getCompensateDate(), dto.getReason());
@@ -77,6 +84,12 @@ public class AppLeaveController {
             @RequestParam(required = false) Integer status,
             @RequestParam(defaultValue = "1") Long page,
             @RequestParam(defaultValue = "10") Long pageSize) {
+        if (type != null && !"leave".equals(type) && !"compensate".equals(type)) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "申请类型无效");
+        }
+        if (page == null || page < 1 || pageSize == null || pageSize < 1) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "分页参数无效");
+        }
 
         Long userId = StpUtil.getLoginIdAsLong();
         List<LeaveRecordVO> allRecords = new ArrayList<>();

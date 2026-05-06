@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,12 +81,14 @@ class ProjectServiceTest {
         project.setId(1L);
         Page<Project> page = new Page<Project>(1, 10).setRecords(List.of(project));
         page.setTotal(1);
-        when(projectMapper.selectPage(any(Page.class), any())).thenReturn(page);
+        when(projectMapper.selectPageWithScope(any(Page.class), any())).thenReturn(page);
 
         PageResult<ProjectVO> result = service.pageProjects(ProjectQueryDTO.builder().page(1).pageSize(10).build());
 
         assertThat(result.getTotal()).isEqualTo(1L);
         assertThat(result.getList()).extracting(ProjectVO::getProjectName).containsExactly("望京壹号");
+        verify(projectMapper).selectPageWithScope(any(Page.class), any());
+        verify(projectMapper, never()).selectPage(any(Page.class), any());
     }
 
     @Test

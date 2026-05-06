@@ -1,12 +1,26 @@
 import axios from 'axios'
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios'
 import { useUserStore } from '@/stores/user'
+import { isSuccessCode, isUnauthorizedError, resolveApiErrorMessage } from './errorCodes'
 
 // API响应结构
 interface ApiResponse<T = any> {
-  code: number
-  message: string
+  code?: number
+  message?: string
+  msg?: string
   data: T
+}
+
+export interface ApiError extends Error {
+  code?: number
+  statusCode?: number
+  data?: unknown
+}
+
+/** 扩展配置，支持静默模式（不弹出错误提示） */
+export interface RequestConfig extends AxiosRequestConfig {
+  url?: string
+  _silent?: boolean
 }
 
 // 加密配置
@@ -134,6 +148,36 @@ service.interceptors.request.use(
 // 防止重复 logout
 let isLoggingOut = false
 
+function isLogoutRequest(config?: AxiosRequestConfig): boolean {
+  return Boolean(config?.url?.includes('/auth/logout'))
+}
+
+function isSilentRequest(config?: AxiosRequestConfig): boolean {
+  return Boolean((config as RequestConfig | undefined)?._silent)
+}
+
+function createApiError(message: string, payload: Omit<ApiError, 'name' | 'message'> = {}): ApiError {
+  const error = new Error(message) as ApiError
+  Object.assign(error, payload)
+  return error
+}
+
+async function handleUnauthorized(config?: AxiosRequestConfig): Promise<ApiError> {
+  const error = createApiError('登录已过期', { code: 401 })
+  if (isLoggingOut || isLogoutRequest(config)) {
+    return error
+  }
+  isLoggingOut = true
+  try {
+    window.$message?.error('当前用户登录已过期，请重新登录')
+    const userStore = useUserStore()
+    await userStore.logout()
+  } finally {
+    isLoggingOut = false
+  }
+  return error
+}
+
 // 响应拦截器
 service.interceptors.response.use(
   async (response: AxiosResponse<ApiResponse>) => {
@@ -146,7 +190,11 @@ service.interceptors.response.use(
         reader.onload = () => {
           try {
             const err = JSON.parse(reader.result as string)
-            reject(new Error(err?.message || '请求失败'))
+            reject(createApiError(resolveApiErrorMessage(err, response.status), {
+              code: err?.code,
+              statusCode: response.status,
+              data: err
+            }))
           } catch {
             reject(new Error('请求失败'))
           }
@@ -157,25 +205,21 @@ service.interceptors.response.use(
 
     const res = response.data
     
-    if (res.code !== 200) {
-      // logout 接口返回 401 时不显示错误消息（避免干扰）
-      const isLogoutRequest = response.config.url?.includes('/auth/logout')
-      
-      // 401 未授权，弹出明确提示并跳转登录（防止重复调用）
-      if (res.code === 401 && !isLoggingOut && !isLogoutRequest) {
-        isLoggingOut = true
-        window.$message?.error('当前用户登录已过期，请重新登录')
-        const userStore = useUserStore()
-        await userStore.logout()
-        isLoggingOut = false
-        return Promise.reject(new Error('登录已过期'))
+    if (!isSuccessCode(res.code)) {
+      if (isUnauthorizedError(res.code, response.status)) {
+        return Promise.reject(await handleUnauthorized(response.config))
       }
 
-      if (!isLogoutRequest && !response.config._silent) {
-        window.$message?.error(res.message || '请求失败')
+      const message = resolveApiErrorMessage(res, response.status)
+      if (!isLogoutRequest(response.config) && !isSilentRequest(response.config)) {
+        window.$message?.error(message)
       }
       
-      return Promise.reject(new Error(res.message || '请求失败'))
+      return Promise.reject(createApiError(message, {
+        code: res.code,
+        statusCode: response.status,
+        data: res
+      }))
     }
     
     // 检查响应数据是否是AES加密的，自动解密
@@ -190,20 +234,26 @@ service.interceptors.response.use(
     
     return res.data
   },
-  (error) => {
-    if (!error.config?._silent) {
-      const message = error.response?.data?.message || error.message || '网络错误'
+  async (error) => {
+    const statusCode = error.response?.status
+    const payload = error.response?.data
+    const code = payload?.code
+
+    if (isUnauthorizedError(code, statusCode)) {
+      return Promise.reject(await handleUnauthorized(error.config))
+    }
+
+    const message = resolveApiErrorMessage(payload, statusCode, error.message || '网络错误')
+    if (!isSilentRequest(error.config)) {
       window.$message?.error(message)
     }
-    return Promise.reject(error)
+    return Promise.reject(createApiError(message, {
+      code,
+      statusCode,
+      data: payload
+    }))
   }
 )
-
-/** 扩展配置，支持静默模式（不弹出错误提示） */
-export interface RequestConfig extends AxiosRequestConfig {
-  url?: string
-  _silent?: boolean
-}
 
 export function request<T = any>(config: RequestConfig): Promise<T> {
   return service(config) as Promise<T>

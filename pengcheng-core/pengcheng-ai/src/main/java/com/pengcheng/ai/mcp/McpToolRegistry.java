@@ -15,11 +15,21 @@ import java.util.stream.Collectors;
 @Component
 public class McpToolRegistry {
 
+    private static final Set<String> ALLOWED_TOOL_NAMES = Set.of(
+            "customer_query",
+            "report_query",
+            "commission_calculate"
+    );
+
     private final Map<String, McpTool> tools = new ConcurrentHashMap<>();
     private final Set<String> disabledTools = ConcurrentHashMap.newKeySet();
 
     public McpToolRegistry(List<McpTool> mcpTools) {
         for (McpTool tool : mcpTools) {
+            if (!ALLOWED_TOOL_NAMES.contains(tool.name())) {
+                log.warn("[MCP] 工具未在白名单中，跳过注册: {}", tool.name());
+                continue;
+            }
             tools.put(tool.name(), tool);
             log.info("[MCP] 注册工具: {} - {}", tool.name(), tool.description());
         }
@@ -62,11 +72,13 @@ public class McpToolRegistry {
 
     /** 启用工具 */
     public void enable(String name) {
+        requireTool(name);
         disabledTools.remove(name);
     }
 
     /** 禁用工具 */
     public void disable(String name) {
+        requireTool(name);
         disabledTools.add(name);
     }
 
@@ -85,5 +97,11 @@ public class McpToolRegistry {
             desc.put("enabled", !disabledTools.contains(t.name()));
             return desc;
         }).collect(Collectors.toList());
+    }
+
+    private void requireTool(String name) {
+        if (!tools.containsKey(name)) {
+            throw new IllegalArgumentException("未找到工具: " + name);
+        }
     }
 }

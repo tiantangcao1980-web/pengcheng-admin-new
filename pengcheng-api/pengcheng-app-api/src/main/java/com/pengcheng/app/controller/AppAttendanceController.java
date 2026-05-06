@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.pengcheng.app.dto.AppClockDTO;
 import com.pengcheng.app.dto.AppSignDTO;
 import com.pengcheng.app.dto.SignResultVO;
+import com.pengcheng.common.exception.BizErrorCode;
 import com.pengcheng.common.result.Result;
 import com.pengcheng.hr.attendance.dto.AttendanceMonthlyVO;
 import com.pengcheng.hr.attendance.dto.ClockInDTO;
@@ -44,6 +45,16 @@ public class AppAttendanceController {
      */
     @PostMapping("/clock")
     public Result<Void> clock(@RequestBody AppClockDTO dto) {
+        if (dto == null) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "打卡参数不能为空");
+        }
+        if (dto.getType() == null || dto.getType().isBlank()) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "打卡类型不能为空");
+        }
+        if (!"in".equals(dto.getType()) && !"out".equals(dto.getType())) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "无效的打卡类型");
+        }
+
         Long userId = StpUtil.getLoginIdAsLong();
         LocalDateTime clockTime = dto.getClockTime() != null ? dto.getClockTime() : LocalDateTime.now();
 
@@ -72,21 +83,24 @@ public class AppAttendanceController {
      */
     @PostMapping("/sign")
     public Result<SignResultVO> sign(@RequestBody AppSignDTO dto) {
-        Long userId = StpUtil.getLoginIdAsLong();
+        if (dto == null || dto.getProjectCode() == null || dto.getProjectCode().isBlank()) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "无效的签到二维码");
+        }
 
         // 通过 projectCode 查找项目（projectCode 为项目ID的字符串形式）
         Long projectId;
         try {
-            projectId = Long.parseLong(dto.getProjectCode());
+            projectId = Long.parseLong(dto.getProjectCode().trim());
         } catch (NumberFormatException e) {
-            return Result.fail(400, "无效的签到二维码");
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "无效的签到二维码");
         }
 
         Project project = projectMapper.selectById(projectId);
         if (project == null) {
-            return Result.fail(400, "无效的签到二维码");
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "无效的签到二维码");
         }
 
+        Long userId = StpUtil.getLoginIdAsLong();
         String location = (dto.getLatitude() != null && dto.getLongitude() != null)
                 ? dto.getLatitude() + "," + dto.getLongitude()
                 : null;

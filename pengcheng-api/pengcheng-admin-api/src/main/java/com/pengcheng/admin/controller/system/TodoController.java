@@ -49,7 +49,8 @@ public class TodoController {
 
     @PutMapping("/update")
     public Result<Void> update(@RequestBody Todo todo) {
-        todoService.updateTodo(todo);
+        Long userId = StpUtil.getLoginIdAsLong();
+        todoService.updateTodo(todo, userId);
         return Result.ok();
     }
 
@@ -69,7 +70,8 @@ public class TodoController {
 
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        todoService.deleteTodo(id);
+        Long userId = StpUtil.getLoginIdAsLong();
+        todoService.deleteTodo(id, userId);
         return Result.ok();
     }
 

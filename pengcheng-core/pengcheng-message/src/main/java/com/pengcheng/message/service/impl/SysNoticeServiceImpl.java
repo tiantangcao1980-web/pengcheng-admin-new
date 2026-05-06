@@ -2,7 +2,7 @@ package com.pengcheng.message.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pengcheng.message.entity.SysNotice;
 import com.pengcheng.system.entity.SysUser;
@@ -54,24 +54,7 @@ public class SysNoticeServiceImpl implements SysNoticeService {
     @Override
     public Page<SysNotice> getUserNotices(Long userId, Integer page, Integer pageSize, Integer isRead) {
         Page<SysNotice> pageParam = new Page<>(page, pageSize);
-        
-        // 查询用户可见的已发布通知
-        LambdaQueryWrapper<SysNotice> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(SysNotice::getStatus, 1); // 只查询已发布的
-        wrapper.orderByDesc(SysNotice::getCreateTime);
-        
-        Page<SysNotice> result = noticeMapper.selectPage(pageParam, wrapper);
-        
-        // 设置已读状态
-        result.getRecords().forEach(notice -> {
-            LambdaQueryWrapper<SysUserNotice> unWrapper = new LambdaQueryWrapper<>();
-            unWrapper.eq(SysUserNotice::getUserId, userId);
-            unWrapper.eq(SysUserNotice::getNoticeId, notice.getId());
-            userNoticeMapper.selectOne(unWrapper);
-            // 如果没有记录或未读，则标记为未读状态（通过临时字段或其他方式处理）
-        });
-        
-        return result;
+        return noticeMapper.selectUserNoticePage(pageParam, userId, isRead);
     }
 
     @Override
@@ -137,22 +120,30 @@ public class SysNoticeServiceImpl implements SysNoticeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void markAsRead(Long userId, Long noticeId) {
-        LambdaUpdateWrapper<SysUserNotice> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(SysUserNotice::getUserId, userId);
-        wrapper.eq(SysUserNotice::getNoticeId, noticeId);
-        wrapper.set(SysUserNotice::getIsRead, 1);
-        wrapper.set(SysUserNotice::getReadTime, LocalDateTime.now());
-        userNoticeMapper.update(null, wrapper);
+        UpdateWrapper<SysUserNotice> wrapper = new UpdateWrapper<>();
+        wrapper.eq("user_id", userId);
+        wrapper.eq("notice_id", noticeId);
+        wrapper.set("is_read", 1);
+        wrapper.set("read_time", LocalDateTime.now());
+        int updated = userNoticeMapper.update(null, wrapper);
+        if (updated == 0) {
+            SysUserNotice userNotice = new SysUserNotice();
+            userNotice.setUserId(userId);
+            userNotice.setNoticeId(noticeId);
+            userNotice.setIsRead(1);
+            userNotice.setReadTime(LocalDateTime.now());
+            userNoticeMapper.insert(userNotice);
+        }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void markAllAsRead(Long userId) {
-        LambdaUpdateWrapper<SysUserNotice> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(SysUserNotice::getUserId, userId);
-        wrapper.eq(SysUserNotice::getIsRead, 0);
-        wrapper.set(SysUserNotice::getIsRead, 1);
-        wrapper.set(SysUserNotice::getReadTime, LocalDateTime.now());
+        UpdateWrapper<SysUserNotice> wrapper = new UpdateWrapper<>();
+        wrapper.eq("user_id", userId);
+        wrapper.eq("is_read", 0);
+        wrapper.set("is_read", 1);
+        wrapper.set("read_time", LocalDateTime.now());
         userNoticeMapper.update(null, wrapper);
     }
 

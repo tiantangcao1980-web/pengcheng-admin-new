@@ -67,4 +67,16 @@ public class SysNotice implements Serializable {
      */
     @TableLogic
     private Integer deleted;
+
+    /**
+     * 当前用户是否已读，仅用于用户通知列表返回。
+     */
+    @TableField(exist = false)
+    private Boolean readFlag;
+
+    /**
+     * 当前用户读取状态：0未读 1已读，仅用于用户通知列表返回。
+     */
+    @TableField(exist = false)
+    private Integer readStatus;
 }

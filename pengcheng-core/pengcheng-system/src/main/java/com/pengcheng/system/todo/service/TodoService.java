@@ -1,6 +1,8 @@
 package com.pengcheng.system.todo.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.pengcheng.common.exception.BizErrorCode;
+import com.pengcheng.common.exception.BusinessException;
 import com.pengcheng.system.todo.entity.Todo;
 import com.pengcheng.system.todo.mapper.TodoMapper;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,28 +48,30 @@ public class TodoService {
         return todo;
     }
 
-    public void updateTodo(Todo todo) {
+    public void updateTodo(Todo todo, Long userId) {
+        if (todo == null || todo.getId() == null) {
+            throw new BusinessException(BizErrorCode.BAD_REQUEST, "待办ID不能为空");
+        }
+        Todo existing = requireOwnedTodo(todo.getId(), userId);
+        todo.setUserId(existing.getUserId());
         todoMapper.updateById(todo);
     }
 
     public void completeTodo(Long id, Long userId) {
-        Todo todo = todoMapper.selectById(id);
-        if (todo != null && todo.getUserId().equals(userId)) {
-            todo.setStatus(2);
-            todo.setCompletedAt(LocalDateTime.now());
-            todoMapper.updateById(todo);
-        }
+        Todo todo = requireOwnedTodo(id, userId);
+        todo.setStatus(2);
+        todo.setCompletedAt(LocalDateTime.now());
+        todoMapper.updateById(todo);
     }
 
     public void cancelTodo(Long id, Long userId) {
-        Todo todo = todoMapper.selectById(id);
-        if (todo != null && todo.getUserId().equals(userId)) {
-            todo.setStatus(3);
-            todoMapper.updateById(todo);
-        }
+        Todo todo = requireOwnedTodo(id, userId);
+        todo.setStatus(3);
+        todoMapper.updateById(todo);
     }
 
-    public void deleteTodo(Long id) {
+    public void deleteTodo(Long id, Long userId) {
+        requireOwnedTodo(id, userId);
         todoMapper.deleteById(id);
     }
 
@@ -110,5 +115,19 @@ public class TodoService {
             return 1;
         }
         return 0;
+    }
+
+    private Todo requireOwnedTodo(Long id, Long userId) {
+        if (id == null) {
+            throw new BusinessException(BizErrorCode.BAD_REQUEST, "待办ID不能为空");
+        }
+        Todo todo = todoMapper.selectById(id);
+        if (todo == null) {
+            throw new BusinessException(BizErrorCode.BAD_REQUEST, "待办不存在");
+        }
+        if (!Objects.equals(todo.getUserId(), userId)) {
+            throw new BusinessException(BizErrorCode.FORBIDDEN, "无权操作该待办");
+        }
+        return todo;
     }
 }

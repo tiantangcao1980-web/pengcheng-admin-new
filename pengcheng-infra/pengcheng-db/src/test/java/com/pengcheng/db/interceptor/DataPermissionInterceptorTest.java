@@ -32,12 +32,41 @@ class DataPermissionInterceptorTest {
                 .contains("SELECT cp.customer_id FROM customer_project cp")
                 .contains("contact_person = (SELECT nickname FROM sys_user WHERE id = 99)");
 
+        DataScope projectScope = scope("", "", "", "", "contact_person");
+        String projectFilter = ReflectionTestUtils.invokeMethod(
+                interceptor, "buildRealtyDataScopeFilter", 99L, projectScope, residentMapper);
+        assertThat(projectFilter)
+                .contains("contact_person = (SELECT nickname FROM sys_user WHERE id = 99)")
+                .doesNotContain("customer_project");
+
+        DataScope dealScope = scope("", "", "", "", "", "deal_id");
+        String dealFilter = ReflectionTestUtils.invokeMethod(
+                interceptor, "buildRealtyDataScopeFilter", 99L, dealScope, residentMapper);
+        assertThat(dealFilter)
+                .contains("deal_id IN")
+                .contains("SELECT cd.id FROM customer_deal cd")
+                .contains("INNER JOIN customer_project cp ON cd.customer_id = cp.customer_id")
+                .contains("contact_person = (SELECT nickname FROM sys_user WHERE id = 99)");
+
+        FakeRoleMapper channelMapper = new FakeRoleMapper(List.of(role("channel", null)));
+        String channelDealFilter = ReflectionTestUtils.invokeMethod(
+                interceptor, "buildRealtyDataScopeFilter", 44L, dealScope, channelMapper);
+        assertThat(channelDealFilter)
+                .contains("INNER JOIN alliance a ON c.alliance_id = a.id")
+                .contains("a.channel_user_id = 44");
+
         FakeRoleMapper allianceManagerMapper = new FakeRoleMapper(List.of(role("alliance_manager", null)));
         String allianceFilter = ReflectionTestUtils.invokeMethod(
                 interceptor, "buildRealtyDataScopeFilter", 88L, residentScope, allianceManagerMapper);
         assertThat(allianceFilter)
                 .contains("alliance_id IN")
                 .contains("user_id = 88");
+
+        String allianceDealFilter = ReflectionTestUtils.invokeMethod(
+                interceptor, "buildRealtyDataScopeFilter", 88L, dealScope, allianceManagerMapper);
+        assertThat(allianceDealFilter)
+                .contains("INNER JOIN alliance a ON c.alliance_id = a.id")
+                .contains("a.user_id = 88");
 
         FakeRoleMapper directorMapper = new FakeRoleMapper(List.of(role("resident_director", null)));
         String directorFilter = ReflectionTestUtils.invokeMethod(
@@ -51,7 +80,7 @@ class DataPermissionInterceptorTest {
         FakeRoleMapper roleMapper = new FakeRoleMapper(List.of(role("guest", null)));
 
         String filter = ReflectionTestUtils.invokeMethod(
-                interceptor, "buildRealtyDataScopeFilter", 77L, scope("", "", "alliance_id", "id"), roleMapper);
+                interceptor, "buildRealtyDataScopeFilter", 77L, scope("", "", "alliance_id", "id", ""), roleMapper);
 
         assertThat(filter).isEqualTo("1=0");
     }
@@ -60,7 +89,7 @@ class DataPermissionInterceptorTest {
     @DisplayName("房产业务角色过滤: 异常路径 fail closed")
     void buildRealtyDataScopeFilterFailsClosedOnError() {
         String filter = ReflectionTestUtils.invokeMethod(
-                interceptor, "buildRealtyDataScopeFilter", 55L, scope("", "", "alliance_id", "id"), new ExplodingRoleMapper());
+                interceptor, "buildRealtyDataScopeFilter", 55L, scope("", "", "alliance_id", "id", ""), new ExplodingRoleMapper());
 
         assertThat(filter).isEqualTo("1=0");
     }
@@ -74,7 +103,7 @@ class DataPermissionInterceptorTest {
                 interceptor,
                 "buildDataScopeFilter",
                 11L,
-                scope("dept_id", "create_by", "", ""),
+                scope("dept_id", "create_by", "", "", ""),
                 new FakeRoleMapper(List.of(role("staff", 3))),
                 userMapper
         );
@@ -84,7 +113,7 @@ class DataPermissionInterceptorTest {
                 interceptor,
                 "buildDataScopeFilter",
                 22L,
-                scope("dept_id", "create_by", "", ""),
+                scope("dept_id", "create_by", "", "", ""),
                 new FakeRoleMapper(List.of(role("staff", 5))),
                 userMapper
         );
@@ -94,7 +123,7 @@ class DataPermissionInterceptorTest {
                 interceptor,
                 "buildDataScopeFilter",
                 33L,
-                scope("dept_id", "create_by", "", ""),
+                scope("dept_id", "create_by", "", "", ""),
                 new FakeRoleMapper(List.of(role("admin", 1))),
                 userMapper
         );
@@ -108,7 +137,7 @@ class DataPermissionInterceptorTest {
                 interceptor,
                 "buildDataScopeFilter",
                 44L,
-                scope("dept_id", "create_by", "", ""),
+                scope("dept_id", "create_by", "", "", ""),
                 new ExplodingRoleMapper(),
                 new FakeUserMapper(user(300L))
         );
@@ -133,9 +162,21 @@ class DataPermissionInterceptorTest {
         assertThat(dataScope).isNotNull();
         assertThat(dataScope.allianceAlias()).isEqualTo("a_id");
         assertThat(dataScope.projectAlias()).isEqualTo("p_id");
+        assertThat(dataScope.projectContactAlias()).isEqualTo("contact_person");
+        assertThat(dataScope.dealAlias()).isEqualTo("d_id");
     }
 
     private static DataScope scope(String deptAlias, String userAlias, String allianceAlias, String projectAlias) {
+        return scope(deptAlias, userAlias, allianceAlias, projectAlias, "");
+    }
+
+    private static DataScope scope(String deptAlias, String userAlias, String allianceAlias,
+                                   String projectAlias, String projectContactAlias) {
+        return scope(deptAlias, userAlias, allianceAlias, projectAlias, projectContactAlias, "");
+    }
+
+    private static DataScope scope(String deptAlias, String userAlias, String allianceAlias,
+                                   String projectAlias, String projectContactAlias, String dealAlias) {
         return new DataScope() {
             @Override
             public String deptAlias() {
@@ -155,6 +196,16 @@ class DataPermissionInterceptorTest {
             @Override
             public String projectAlias() {
                 return projectAlias;
+            }
+
+            @Override
+            public String projectContactAlias() {
+                return projectContactAlias;
+            }
+
+            @Override
+            public String dealAlias() {
+                return dealAlias;
             }
 
             @Override
@@ -179,7 +230,8 @@ class DataPermissionInterceptorTest {
     }
 
     interface AnnotatedMapper {
-        @DataScope(allianceAlias = "a_id", projectAlias = "p_id")
+        @DataScope(allianceAlias = "a_id", projectAlias = "p_id", projectContactAlias = "contact_person",
+                dealAlias = "d_id")
         void selectWithScope();
     }
 

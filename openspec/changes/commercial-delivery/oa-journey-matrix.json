@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "scope": "oa-first-commercial-release",
+  "journeys": [
+    {
+      "id": "attendance",
+      "backend": [
+        "pengcheng-api/pengcheng-app-api/src/main/java/com/pengcheng/app/controller/AppAttendanceController.java",
+        "pengcheng-core/pengcheng-hr/src/main/java/com/pengcheng/hr/attendance/service/impl/AttendanceServiceImpl.java"
+      ],
+      "frontend": [
+        "pengcheng-uniapp/pages/attendance/clock.vue",
+        "pengcheng-uniapp/pages/attendance/sign.vue",
+        "pengcheng-uniapp/pages/attendance/calendar.vue",
+        "pengcheng-uniapp/utils/api.js"
+      ],
+      "tests": [
+        "pengcheng-api/pengcheng-app-api/src/test/java/com/pengcheng/app/controller/AppAttendanceControllerTest.java",
+        "pengcheng-core/pengcheng-hr/src/test/java/com/pengcheng/hr/attendance/service/impl/AttendanceServiceImplTest.java"
+      ],
+      "apiHelpers": [
+        "clockAttendance",
+        "signAttendance",
+        "getAttendanceRecords",
+        "getAttendanceMonthly"
+      ]
+    },
+    {
+      "id": "leave-compensate",
+      "backend": [
+        "pengcheng-api/pengcheng-app-api/src/main/java/com/pengcheng/app/controller/AppLeaveController.java",
+        "pengcheng-core/pengcheng-hr/src/main/java/com/pengcheng/hr/attendance/service/impl/AttendanceServiceImpl.java"
+      ],
+      "frontend": [
+        "pengcheng-uniapp/pages/apply/leave.vue",
+        "pengcheng-uniapp/pages/apply/compensate.vue",
+        "pengcheng-uniapp/pages/apply/list.vue",
+        "pengcheng-uniapp/utils/api.js"
+      ],
+      "tests": [
+        "pengcheng-api/pengcheng-app-api/src/test/java/com/pengcheng/app/controller/AppLeaveControllerTest.java",
+        "pengcheng-core/pengcheng-hr/src/test/java/com/pengcheng/hr/attendance/service/impl/AttendanceServiceImplTest.java"
+      ],
+      "apiHelpers": [
+        "applyLeave",
+        "applyCompensate",
+        "getLeaveList"
+      ]
+    },
+    {
+      "id": "todo",
+      "backend": [
+        "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/system/TodoController.java",
+        "pengcheng-core/pengcheng-system/src/main/java/com/pengcheng/system/todo/service/TodoService.java"
+      ],
+      "frontend": [
+        "pengcheng-ui/src/views/todo/index.vue"
+      ],
+      "tests": [
+        "pengcheng-core/pengcheng-system/src/test/java/com/pengcheng/system/todo/service/TodoServiceTest.java"
+      ],
+      "apiHelpers": []
+    },
+    {
+      "id": "meeting",
+      "backend": [
+        "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/system/meeting/MeetingCalendarController.java",
+        "pengcheng-core/pengcheng-system/src/main/java/com/pengcheng/system/meeting/service/MeetingCalendarService.java"
+      ],
+      "frontend": [
+        "pengcheng-ui/src/views/meeting/MeetingCalendar.vue"
+      ],
+      "tests": [
+        "pengcheng-core/pengcheng-system/src/test/java/com/pengcheng/system/meeting/service/MeetingCalendarServiceTest.java"
+      ],
+      "apiHelpers": []
+    },
+    {
+      "id": "notification",
+      "backend": [
+        "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/message/SysNoticeController.java",
+        "pengcheng-core/pengcheng-message/src/main/java/com/pengcheng/message/service/impl/SysNoticeServiceImpl.java"
+      ],
+      "frontend": [
+        "pengcheng-ui/src/views/message/notice/index.vue",
+        "pengcheng-uniapp/utils/api.js",
+        "pengcheng-uniapp/utils/notice.js"
+      ],
+      "tests": [
+        "pengcheng-core/pengcheng-message/src/test/java/com/pengcheng/message/service/impl/SysNoticeServiceImplTest.java"
+      ],
+      "apiHelpers": [
+        "getNoticeList",
+        "readNotice"
+      ]
+    },
+    {
+      "id": "approval",
+      "backend": [
+        "pengcheng-api/pengcheng-app-api/src/main/java/com/pengcheng/app/controller/AppApprovalController.java"
+      ],
+      "frontend": [
+        "pengcheng-uniapp/pages/approval/list.vue",
+        "pengcheng-uniapp/pages/approval/detail.vue",
+        "pengcheng-uniapp/utils/api.js"
+      ],
+      "tests": [
+        "pengcheng-api/pengcheng-app-api/src/test/java/com/pengcheng/app/controller/AppApprovalControllerTest.java"
+      ],
+      "apiHelpers": [
+        "getApprovalPending",
+        "getApprovalDetail",
+        "submitApproval"
+      ]
+    }
+  ]
+}

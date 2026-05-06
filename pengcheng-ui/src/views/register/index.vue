@@ -20,6 +20,11 @@
               <template #prefix><n-icon :component="PersonOutline" /></template>
             </n-input>
           </n-form-item>
+          <n-form-item path="companyName" label="企业名称">
+            <n-input v-model:value="formData.companyName" placeholder="请输入企业或团队名称" :maxlength="50">
+              <template #prefix><n-icon :component="BusinessOutline" /></template>
+            </n-input>
+          </n-form-item>
           <n-form-item path="password" label="密码">
             <n-input v-model:value="formData.password" type="password" placeholder="请输入密码" show-password-on="click" :maxlength="20">
               <template #prefix><n-icon :component="LockClosedOutline" /></template>
@@ -76,7 +81,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMessage, type FormInst, type FormRules } from 'naive-ui'
-import { PersonOutline, LockClosedOutline, PersonCircleOutline, MailOutline, CallOutline } from '@vicons/ionicons5'
+import { BusinessOutline, PersonOutline, LockClosedOutline, PersonCircleOutline, MailOutline, CallOutline } from '@vicons/ionicons5'
 import { useSiteStore } from '@/stores/site'
 import { authApi } from '@/api/auth'
 import { configGroupApi } from '@/api/org'
@@ -145,6 +150,7 @@ const loading = ref(false)
 
 const formData = reactive({
   username: '',
+  companyName: '',
   password: '',
   confirmPassword: '',
   nickname: '',
@@ -157,6 +163,10 @@ const rules: FormRules = {
   username: [
     { required: true, message: '请输入用户名', trigger: 'blur' },
     { pattern: /^[a-zA-Z0-9_]{4,20}$/, message: '用户名只能包含字母、数字、下划线，长度4-20位', trigger: 'blur' }
+  ],
+  companyName: [
+    { required: true, message: '请输入企业名称', trigger: 'blur' },
+    { max: 50, message: '企业名称不能超过50个字符', trigger: 'blur' }
   ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
@@ -194,6 +204,7 @@ async function handleRegister() {
     
     const registerData: any = {
       username: formData.username,
+      companyName: formData.companyName,
       password: formData.password,
       nickname: formData.nickname || undefined,
       email: formData.email || undefined,

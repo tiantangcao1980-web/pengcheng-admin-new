@@ -1,0 +1,177 @@
+{
+  "release": {
+    "name": "pengcheng-admin commercial delivery",
+    "status": "release-candidate-with-known-branch-risk",
+    "primaryEvidence": [
+      "source-code",
+      "openspec",
+      "local-release-gates",
+      "gitnexus-knowledge-graph"
+    ]
+  },
+  "releaseGates": [
+    {
+      "id": "local-full-verification",
+      "command": "bash scripts/verify-local.sh --full",
+      "covers": [
+        "backend unit and integration suite",
+        "web typecheck and production build",
+        "uniapp api and native capability verification",
+        "crm and oa executable scope checks"
+      ]
+    },
+    {
+      "id": "release-check",
+      "command": "bash scripts/release-check.sh",
+      "covers": [
+        "local full verification",
+        "openspec strict validation",
+        "deployment script syntax",
+        "docker compose static config smoke"
+      ]
+    },
+    {
+      "id": "openspec-strict",
+      "command": "openspec validate --all --strict --json",
+      "covers": [
+        "commercial delivery specification syntax",
+        "proposal task/spec consistency"
+      ]
+    },
+    {
+      "id": "gitnexus-refresh",
+      "command": "node /Users/pengchengkeji/GitNexus/gitnexus/dist/cli/index.js analyze --force --skip-agents-md /Users/pengchengkeji/Documents/GitHub/pengcheng-admin",
+      "covers": [
+        "refreshed knowledge graph",
+        "source-level symbol and flow extraction"
+      ]
+    },
+    {
+      "id": "gitnexus-change-impact",
+      "command": "mcp__gitnexus__.detect_changes(repo=\"pengcheng-admin\", scope=\"all\")",
+      "covers": [
+        "uncommitted change impact",
+        "affected process risk summary"
+      ]
+    }
+  ],
+  "acceptanceJourneys": [
+    {
+      "id": "login",
+      "owner": "customer",
+      "entryPoints": [
+        "pengcheng-ui/src/views/register/index.vue",
+        "pengcheng-ui/src/views/org/invite/accept.vue",
+        "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/auth/AdminAuthController.java"
+      ],
+      "acceptance": [
+        "founder registers with company name",
+        "company root department is created",
+        "recipient-bound invitation can be accepted only by the invited user"
+      ]
+    },
+    {
+      "id": "oa",
+      "owner": "customer",
+      "entryPoints": [
+        "openspec/changes/commercial-delivery/oa-journey-matrix.json",
+        "scripts/verify-oa-journeys.js"
+      ],
+      "acceptance": [
+        "attendance",
+        "leave and compensate",
+        "todo",
+        "meeting",
+        "notification",
+        "approval"
+      ]
+    },
+    {
+      "id": "crm",
+      "owner": "customer",
+      "entryPoints": [
+        "openspec/changes/commercial-delivery/crm-first-release-scope.json",
+        "pengcheng-ui/src/views/realty/customer/CustomerManage.vue",
+        "pengcheng-ui/src/views/realty/customer/CustomerPool.vue"
+      ],
+      "acceptance": [
+        "customer lifecycle uses fixed first-release fields",
+        "public pool list, config, claim, and recovery are covered",
+        "csv export is scoped and masks phone values",
+        "write-side bulk import remains disabled"
+      ]
+    },
+    {
+      "id": "ai",
+      "owner": "customer",
+      "entryPoints": [
+        "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/ai/AiChatController.java",
+        "pengcheng-api/pengcheng-admin-api/src/main/java/com/pengcheng/admin/controller/ai/McpServerController.java",
+        "pengcheng-core/pengcheng-ai/src/main/java/com/pengcheng/ai/mcp/McpToolRegistry.java",
+        "pengcheng-ui/src/views/ai/chat/index.vue",
+        "pengcheng-uniapp/pages/ai/chat.vue"
+      ],
+      "acceptance": [
+        "web and mobile copilot share the response contract",
+        "mcp tools are allowlisted",
+        "tool execution is permissioned and audited"
+      ]
+    },
+    {
+      "id": "mobile",
+      "owner": "customer",
+      "entryPoints": [
+        "pengcheng-uniapp/pages.json",
+        "pengcheng-uniapp/native-capabilities.json",
+        "pengcheng-uniapp/manifest.json",
+        "pengcheng-uniapp/scripts/verify-mobile-miniapp.js",
+        "pengcheng-uniapp/scripts/verify-app-api-mapping.js"
+      ],
+      "acceptance": [
+        "core pages are registered",
+        "navigation targets resolve",
+        "app api helpers map to backend routes",
+        "native capabilities match actual usage"
+      ]
+    },
+    {
+      "id": "admin",
+      "owner": "operator",
+      "entryPoints": [
+        "scripts/release-check.sh",
+        "scripts/deploy-cloud.sh",
+        "scripts/deploy-miniprogram.sh",
+        "docker-compose.yml",
+        "doc/COMMERCIAL-RELEASE-ACCEPTANCE.md"
+      ],
+      "acceptance": [
+        "environment variables are configured",
+        "docker compose config validates",
+        "web admin and app endpoints pass smoke checks",
+        "customer-facing acceptance notes are complete"
+      ]
+    }
+  ],
+  "remainingRisks": [
+    {
+      "id": "pr6-merge",
+      "status": "open",
+      "description": "PR #6 equivalent payment/public-pool fixes have been ported and targeted-tested in /private/tmp/pengcheng-admin-gitnexus-pr6, but the PR or successor branch still needs an actual clean-history merge/rebase or explicit supersession decision after the active commercial-delivery worktree is checkpointed."
+    },
+    {
+      "id": "live-environment-smoke",
+      "status": "manual-required",
+      "description": "Static deployment smoke is automated; live cloud host, WeChat developer tool upload, and real third-party AI/payment keys still require operator validation."
+    },
+    {
+      "id": "deferred-crm-capabilities",
+      "status": "deferred",
+      "description": "Independent lead entity, dynamic CRM custom fields, and write-side customer import remain out of first commercial release scope."
+    },
+    {
+      "id": "full-saas-tenant-isolation",
+      "status": "deferred",
+      "description": "Company-root department boundary is the first-release organization model; physical tenant_id isolation remains future architecture work."
+    }
+  ]
+}

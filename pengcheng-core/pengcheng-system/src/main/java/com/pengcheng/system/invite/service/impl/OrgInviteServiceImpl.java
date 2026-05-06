@@ -46,21 +46,27 @@ public class OrgInviteServiceImpl extends ServiceImpl<OrgInviteMapper, OrgInvite
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrgInvite createInvite(String email, String phone, List<Long> roleIds, Long deptId, LocalDateTime expiresAt) {
-        if (!StringUtils.hasText(email) && !StringUtils.hasText(phone)) {
+        String normalizedEmail = normalizeText(email);
+        String normalizedPhone = normalizeText(phone);
+        if (!StringUtils.hasText(normalizedEmail) && !StringUtils.hasText(normalizedPhone)) {
             throw new BusinessException("邮箱或手机号至少填写一项");
+        }
+        LocalDateTime now = currentTime();
+        if (expiresAt != null && !expiresAt.isAfter(now)) {
+            throw new BusinessException("邀请过期时间必须晚于当前时间");
         }
         validateDept(deptId);
         List<Long> normalizedRoleIds = validateAndNormalizeRoleIds(roleIds);
 
         OrgInvite invite = new OrgInvite();
         invite.setInviteCode(generateUniqueInviteCode());
-        invite.setEmail(normalizeText(email));
-        invite.setPhone(normalizeText(phone));
+        invite.setEmail(normalizedEmail);
+        invite.setPhone(normalizedPhone);
         invite.setRoleIds(joinRoleIds(normalizedRoleIds));
         invite.setRoleIdList(normalizedRoleIds);
         invite.setDeptId(deptId);
         invite.setStatus(OrgInviteStatus.PENDING);
-        invite.setExpiresAt(expiresAt != null ? expiresAt : currentTime().plusDays(DEFAULT_EXPIRE_DAYS));
+        invite.setExpiresAt(expiresAt != null ? expiresAt : now.plusDays(DEFAULT_EXPIRE_DAYS));
         this.save(invite);
         return hydrateInvite(invite);
     }
@@ -103,12 +109,16 @@ public class OrgInviteServiceImpl extends ServiceImpl<OrgInviteMapper, OrgInvite
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrgInvite acceptInvite(String code, Long userId) {
+        String normalizedCode = normalizeText(code);
+        if (!StringUtils.hasText(normalizedCode)) {
+            throw new BusinessException("邀请码不能为空");
+        }
         SysUser user = userService.getById(userId);
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
 
-        OrgInvite invite = getByInviteCode(code);
+        OrgInvite invite = getByInviteCode(normalizedCode);
         if (invite == null) {
             throw new BusinessException("邀请不存在");
         }
@@ -128,6 +138,7 @@ public class OrgInviteServiceImpl extends ServiceImpl<OrgInviteMapper, OrgInvite
             this.updateById(invite);
             throw new BusinessException("邀请已过期");
         }
+        validateInviteRecipient(invite, user);
 
         boolean permissionChanged = false;
         if (invite.getDeptId() != null && !invite.getDeptId().equals(user.getDeptId())) {
@@ -244,6 +255,33 @@ public class OrgInviteServiceImpl extends ServiceImpl<OrgInviteMapper, OrgInvite
             return null;
         }
         return roleIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
+    private void validateInviteRecipient(OrgInvite invite, SysUser user) {
+        boolean hasInviteEmail = StringUtils.hasText(invite.getEmail());
+        boolean hasInvitePhone = StringUtils.hasText(invite.getPhone());
+        if (!hasInviteEmail && !hasInvitePhone) {
+            return;
+        }
+        boolean emailMatches = hasInviteEmail && equalsIgnoreCase(invite.getEmail(), user.getEmail());
+        boolean phoneMatches = hasInvitePhone && equalsNormalized(invite.getPhone(), user.getPhone());
+        if (!emailMatches && !phoneMatches) {
+            throw new BusinessException("当前用户与邀请接收人不匹配");
+        }
+    }
+
+    private boolean equalsIgnoreCase(String expected, String actual) {
+        String normalizedExpected = normalizeText(expected);
+        String normalizedActual = normalizeText(actual);
+        return normalizedExpected != null && normalizedActual != null
+                && normalizedExpected.equalsIgnoreCase(normalizedActual);
+    }
+
+    private boolean equalsNormalized(String expected, String actual) {
+        String normalizedExpected = normalizeText(expected);
+        String normalizedActual = normalizeText(actual);
+        return normalizedExpected != null && normalizedActual != null
+                && normalizedExpected.equals(normalizedActual);
     }
 
     private String normalizeText(String value) {

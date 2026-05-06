@@ -193,7 +193,7 @@ public class CommissionService {
         }
         wrapper.orderByDesc(Commission::getCreateTime);
 
-        IPage<Commission> page = commissionMapper.selectPage(
+        IPage<Commission> page = commissionMapper.selectPageWithScope(
                 new Page<>(query.getPage(), query.getPageSize()), wrapper);
 
         List<CommissionVO> voList = page.getRecords().stream()

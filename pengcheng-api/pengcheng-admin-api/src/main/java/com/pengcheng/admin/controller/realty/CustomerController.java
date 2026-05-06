@@ -1,6 +1,7 @@
 package com.pengcheng.admin.controller.realty;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
 import com.pengcheng.common.result.PageResult;
 import com.pengcheng.common.result.Result;
 import com.pengcheng.realty.alliance.entity.Alliance;
@@ -25,6 +26,12 @@ import com.pengcheng.system.annotation.Log.BusinessType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -48,6 +55,21 @@ public class CustomerController {
     @Log(title = "客户管理", businessType = BusinessType.QUERY)
     public Result<PageResult<CustomerVO>> page(CustomerQueryDTO query) {
         return Result.ok(customerService.pageCustomers(query));
+    }
+
+    /**
+     * 导出当前筛选客户列表
+     */
+    @GetMapping("/export")
+    @SaCheckPermission("realty:customer:list")
+    @Log(title = "客户导出", businessType = BusinessType.EXPORT, isSaveResponseData = false)
+    public void export(CustomerQueryDTO query, HttpServletResponse response) throws IOException {
+        byte[] csv = customerService.exportCustomersCsv(query);
+        String filename = URLEncoder.encode("customers-" + LocalDate.now() + ".csv", StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + filename);
+        response.getOutputStream().write(csv);
     }
 
     /**
@@ -153,8 +175,23 @@ public class CustomerController {
     @SaCheckPermission("realty:customer:pool")
     @Log(title = "公海池领取", businessType = BusinessType.UPDATE)
     public Result<Void> claimFromPublicPool(@RequestBody PoolClaimDTO dto) {
-        for (Long customerId : dto.getCustomerIds()) {
-            customerPoolService.claimFromPublicPool(customerId, dto.getUserId());
+        if (dto == null) {
+            throw new IllegalArgumentException("客户ID不能为空");
+        }
+        List<Long> customerIds = new ArrayList<>();
+        if (dto.getCustomerIds() != null) {
+            customerIds.addAll(dto.getCustomerIds());
+        }
+        if (dto.getCustomerId() != null) {
+            customerIds.add(dto.getCustomerId());
+        }
+        if (customerIds.isEmpty()) {
+            throw new IllegalArgumentException("客户ID不能为空");
+        }
+
+        Long userId = StpUtil.getLoginIdAsLong();
+        for (Long customerId : customerIds) {
+            customerPoolService.claimFromPublicPool(customerId, userId);
         }
         return Result.ok();
     }

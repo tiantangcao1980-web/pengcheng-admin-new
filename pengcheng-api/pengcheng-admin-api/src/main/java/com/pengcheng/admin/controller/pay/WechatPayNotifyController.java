@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.Map;
 
 /**
@@ -68,7 +69,7 @@ public class WechatPayNotifyController {
                     resource.getOutTradeNo(),
                     resource.getTransactionId(),
                     "wechat",
-                    resource.getAmount() / 100.0,
+                    BigDecimal.valueOf(resource.getAmount(), 2),
                     // 微信无独立 notifyId，用交易号+时间戳组合保证幂等
                     resource.getTransactionId() + ":" + timestamp,
                     body);

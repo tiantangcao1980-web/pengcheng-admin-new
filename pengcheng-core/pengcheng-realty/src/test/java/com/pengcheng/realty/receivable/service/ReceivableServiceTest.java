@@ -1,9 +1,12 @@
 package com.pengcheng.realty.receivable.service;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.pengcheng.common.result.PageResult;
 import com.pengcheng.realty.customer.entity.CustomerDeal;
 import com.pengcheng.realty.customer.mapper.CustomerDealMapper;
 import com.pengcheng.realty.receivable.dto.ReceivablePlanCreateDTO;
+import com.pengcheng.realty.receivable.dto.ReceivablePlanQueryDTO;
 import com.pengcheng.realty.receivable.dto.ReceivableRecordCreateDTO;
 import com.pengcheng.realty.receivable.entity.ReceivableAlert;
 import com.pengcheng.realty.receivable.entity.ReceivablePlan;
@@ -274,6 +277,35 @@ class ReceivableServiceTest {
     }
 
     // ---------- 5. stats ----------
+
+    @Test
+    @DisplayName("pagePlans 使用数据权限 Mapper")
+    void pagePlansUsesDataScopeMapper() {
+        ReceivablePlan plan = ReceivablePlan.builder()
+                .dealId(10L)
+                .periodNo(1)
+                .dueDate(LocalDate.now())
+                .dueAmount(new BigDecimal("100"))
+                .paidAmount(BigDecimal.ZERO)
+                .status(ReceivablePlan.STATUS_PENDING)
+                .build();
+        plan.setId(100L);
+        Page<ReceivablePlan> page = new Page<ReceivablePlan>(1, 10).setRecords(List.of(plan));
+        page.setTotal(1);
+        when(planMapper.selectPageWithScope(any(Page.class), any(Wrapper.class))).thenReturn(page);
+
+        ReceivablePlanQueryDTO query = new ReceivablePlanQueryDTO();
+        query.setPage(1);
+        query.setPageSize(10);
+        query.setStatus(ReceivablePlan.STATUS_PENDING);
+
+        PageResult<ReceivablePlan> result = service.pagePlans(query);
+
+        assertThat(result.getTotal()).isEqualTo(1);
+        assertThat(result.getList()).extracting(ReceivablePlan::getDealId).containsExactly(10L);
+        verify(planMapper).selectPageWithScope(any(Page.class), any(Wrapper.class));
+        verify(planMapper, never()).selectPage(any(), any());
+    }
 
     @Test
     @DisplayName("stats 聚合：应收 / 已收 / 未收 / 逾期")

@@ -110,8 +110,9 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(RuntimeException.class)
     public Result<Void> handleRuntimeException(RuntimeException e) {
-        log.warn("运行时异常: {}", e.getMessage());
-        return Result.fail(BizErrorCode.BUSINESS_ERROR.getCode(), e.getMessage());
+        String message = messageOrDefault(e.getMessage(), BizErrorCode.BUSINESS_ERROR);
+        log.warn("运行时异常: {}", message);
+        return Result.fail(BizErrorCode.BUSINESS_ERROR.getCode(), message);
     }
 
     /**
@@ -119,8 +120,9 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public Result<Void> handleIllegalArgumentException(IllegalArgumentException e) {
-        log.warn("非法参数异常: {}", e.getMessage());
-        return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), e.getMessage());
+        String message = messageOrDefault(e.getMessage(), BizErrorCode.BAD_REQUEST);
+        log.warn("非法参数异常: {}", message);
+        return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), message);
     }
 
     /**
@@ -130,5 +132,9 @@ public class GlobalExceptionHandler {
     public Result<Void> handleException(Exception e) {
         log.error("系统异常", e);
         return Result.fail(BizErrorCode.INTERNAL_ERROR.getCode(), BizErrorCode.INTERNAL_ERROR.getDefaultMessage());
+    }
+
+    private String messageOrDefault(String message, BizErrorCode errorCode) {
+        return message != null && !message.isBlank() ? message : errorCode.getDefaultMessage();
     }
 }

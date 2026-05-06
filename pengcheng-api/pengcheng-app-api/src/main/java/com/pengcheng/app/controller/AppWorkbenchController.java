@@ -178,7 +178,7 @@ public class AppWorkbenchController {
         List<WorkbenchVO.QuickEntry> entries = new ArrayList<>();
         entries.add(entry("客户报备", "customer-report", "/pages/customer/report"));
         entries.add(entry("客户列表", "customer-list", "/pages/customer/list"));
-        entries.add(entry("到访录入", "visit-add", "/pages/customer/visit"));
+        entries.add(entry("到访录入", "visit-add", "/pages/customer/detail?action=visit"));
         entries.add(entry("考勤打卡", "attendance", "/pages/attendance/clock"));
         entries.add(entry("扫码签到", "scan-sign", "/pages/attendance/sign"));
         entries.add(entry("付款申请", "payment", "/pages/apply/list"));

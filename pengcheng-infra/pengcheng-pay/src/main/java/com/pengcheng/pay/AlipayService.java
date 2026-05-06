@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -166,7 +167,7 @@ public class AlipayService extends AbstractPayService {
      * 申请退款
      */
     public Map<String, Object> refund(String outTradeNo, String outRefundNo, 
-                                       Double amount, String reason) {
+                                       BigDecimal amount, String reason) {
         Map<String, Object> result = new HashMap<>();
         
         try {

@@ -158,7 +158,7 @@
 						message: text,
 						conversationId: this.conversationId
 					})
-					const reply = res.data?.reply || res.data?.content || res.data || '暂无回复'
+					const reply = res.data?.content || res.data?.reply || res.data || '暂无回复'
 					if (res.data?.conversationId) this.conversationId = res.data.conversationId
 					this.messages.push({ role: 'ai', content: reply })
 				} catch (err) {

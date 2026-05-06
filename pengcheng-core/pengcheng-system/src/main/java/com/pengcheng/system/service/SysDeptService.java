@@ -26,6 +26,11 @@ public interface SysDeptService extends IService<SysDept> {
     void create(SysDept dept);
 
     /**
+     * 创建企业根部门
+     */
+    SysDept createCompanyRoot(String companyName, String leader, String phone, String email);
+
+    /**
      * 更新部门
      */
     void update(SysDept dept);

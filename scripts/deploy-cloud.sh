@@ -1,11 +1,11 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # ============================================================
 # MasterLife 云端一键部署脚本
 # 功能：Docker Compose 部署、环境配置、数据库初始化
 # ============================================================
 
-set -e
+set -euo pipefail
 
 # 颜色定义
 RED='\033[0;31m'
@@ -15,8 +15,8 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 # 配置变量
-PROJECT_ROOT="$(cd "$(dirname "$0")" && pwd)"
-ADMIN_DIR="${PROJECT_ROOT}/pengcheng-admin"
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ADMIN_DIR="${PROJECT_ROOT}"
 ENV_FILE="${ADMIN_DIR}/.env"
 DOCKER_COMPOSE_FILE="${ADMIN_DIR}/docker-compose.yml"
 
@@ -25,6 +25,14 @@ info() { echo -e "${BLUE}[INFO]${NC} $*"; }
 success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
 warn() { echo -e "${YELLOW}[WARN]${NC} $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*"; }
+
+compose() {
+    if command -v docker-compose &> /dev/null; then
+        docker-compose "$@"
+    else
+        docker compose "$@"
+    fi
+}
 
 # 检查 Docker
 check_docker() {
@@ -35,7 +43,7 @@ check_docker() {
         exit 1
     fi
     
-    if ! command -v docker-compose &> /dev/null; then
+    if ! command -v docker-compose &> /dev/null && ! docker compose version &> /dev/null; then
         error "Docker Compose 未安装"
         exit 1
     fi
@@ -139,10 +147,10 @@ start_services() {
     cd "${ADMIN_DIR}"
     
     # 停止旧服务
-    docker-compose down || true
-    
+    compose down || true
+
     # 启动所有服务
-    docker-compose up -d
+    compose up -d
     
     success "服务启动完成"
 }
@@ -154,7 +162,7 @@ wait_for_services() {
     # 等待 MySQL
     info "等待 MySQL 启动..."
     for i in {1..30}; do
-        if docker-compose exec -T mysql mysqladmin ping -h localhost --silent 2>/dev/null; then
+        if compose exec -T mysql mysqladmin ping -h localhost --silent 2>/dev/null; then
             success "MySQL 已就绪"
             break
         fi
@@ -164,7 +172,7 @@ wait_for_services() {
     # 等待 Redis
     info "等待 Redis 启动..."
     for i in {1..10}; do
-        if docker-compose exec -T redis redis-cli ping | grep -q PONG; then
+        if compose exec -T redis redis-cli ping | grep -q PONG; then
             success "Redis 已就绪"
             break
         fi
@@ -186,7 +194,7 @@ wait_for_services() {
 show_status() {
     info "服务状态:"
     echo ""
-    docker-compose ps
+    compose ps
     echo ""
 }
 
@@ -212,7 +220,7 @@ show_access_info() {
     echo "  - 密码：admin123"
     echo ""
     echo "日志查看:"
-    echo "  docker-compose logs -f app"
+    echo "  docker compose logs -f app"
     echo ""
     echo "============================================"
 }
@@ -285,22 +293,22 @@ main() {
             show_access_info
             ;;
         start)
-            cd "${ADMIN_DIR}" && docker-compose up -d
+            cd "${ADMIN_DIR}" && compose up -d
             success "服务已启动"
             ;;
         stop)
-            cd "${ADMIN_DIR}" && docker-compose down
+            cd "${ADMIN_DIR}" && compose down
             success "服务已停止"
             ;;
         restart)
-            cd "${ADMIN_DIR}" && docker-compose restart
+            cd "${ADMIN_DIR}" && compose restart
             success "服务已重启"
             ;;
         status)
-            cd "${ADMIN_DIR}" && docker-compose ps
+            cd "${ADMIN_DIR}" && compose ps
             ;;
         logs)
-            cd "${ADMIN_DIR}" && docker-compose logs -f app
+            cd "${ADMIN_DIR}" && compose logs -f app
             ;;
     esac
 }

@@ -1,5 +1,6 @@
 package com.pengcheng.realty.common.exception;
 
+import com.pengcheng.common.exception.BizErrorCode;
 import com.pengcheng.common.result.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
@@ -22,7 +23,7 @@ public class RealtyExceptionHandler {
     @ExceptionHandler(CustomerDuplicateException.class)
     public Result<Void> handleCustomerDuplicate(CustomerDuplicateException e) {
         log.warn("客户重复报备: {}", e.getMessage());
-        return Result.fail(409, e.getMessage());
+        return Result.fail(BizErrorCode.CONFLICT.getCode(), e.getMessage());
     }
 
     /**
@@ -31,7 +32,7 @@ public class RealtyExceptionHandler {
     @ExceptionHandler(InvalidStateTransitionException.class)
     public Result<Void> handleInvalidStateTransition(InvalidStateTransitionException e) {
         log.warn("客户状态流转异常: {}", e.getMessage());
-        return Result.fail(400, e.getMessage());
+        return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), e.getMessage());
     }
 
     /**
@@ -40,7 +41,7 @@ public class RealtyExceptionHandler {
     @ExceptionHandler(CommissionValidationException.class)
     public Result<Void> handleCommissionValidation(CommissionValidationException e) {
         log.warn("佣金校验失败: {}", e.getMessage());
-        return Result.fail(400, e.getMessage());
+        return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), e.getMessage());
     }
 
     /**
@@ -49,7 +50,7 @@ public class RealtyExceptionHandler {
     @ExceptionHandler(DataPermissionDeniedException.class)
     public Result<Void> handleDataPermissionDenied(DataPermissionDeniedException e) {
         log.error("数据权限越权访问: {}", e.getMessage());
-        return Result.fail(403, e.getMessage());
+        return Result.fail(BizErrorCode.FORBIDDEN.getCode(), e.getMessage());
     }
 
     /**
@@ -58,7 +59,7 @@ public class RealtyExceptionHandler {
     @ExceptionHandler(AllianceDisabledException.class)
     public Result<Void> handleAllianceDisabled(AllianceDisabledException e) {
         log.warn("已停用联盟商操作: {}", e.getMessage());
-        return Result.fail(403, e.getMessage());
+        return Result.fail(BizErrorCode.FORBIDDEN.getCode(), e.getMessage());
     }
 
     /**
@@ -67,6 +68,6 @@ public class RealtyExceptionHandler {
     @ExceptionHandler(ApprovalFlowException.class)
     public Result<Void> handleApprovalFlow(ApprovalFlowException e) {
         log.warn("审批流程异常: {}", e.getMessage());
-        return Result.fail(400, e.getMessage());
+        return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), e.getMessage());
     }
 }

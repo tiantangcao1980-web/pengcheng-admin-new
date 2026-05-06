@@ -88,6 +88,19 @@ class OrgInviteServiceImplTest {
     }
 
     @Test
+    @DisplayName("createInvite: 过期时间必须晚于当前时间")
+    void createInvite_rejectsNonFutureExpiry() {
+        LocalDateTime now = LocalDateTime.of(2026, 4, 25, 10, 0);
+        doReturn(now).when(service).currentTime();
+
+        assertThatThrownBy(() -> service.createInvite("agent@pengcheng.com", null, null, null, now))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("过期时间");
+
+        verify(inviteMapper, never()).insert(any(OrgInvite.class));
+    }
+
+    @Test
     @DisplayName("acceptInvite: 已过期邀请不可接受")
     void acceptInvite_rejectsExpiredInvite() {
         LocalDateTime now = LocalDateTime.of(2026, 4, 25, 12, 0);
@@ -104,6 +117,16 @@ class OrgInviteServiceImplTest {
         verify(inviteMapper).updateById(invite);
         verify(userService, never()).updateById(any(SysUser.class));
         verify(userRoleMapper, never()).insert(any(SysUserRole.class));
+    }
+
+    @Test
+    @DisplayName("acceptInvite: 邀请码不能为空")
+    void acceptInvite_rejectsBlankCode() {
+        assertThatThrownBy(() -> service.acceptInvite(" ", 100L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("邀请码");
+
+        verify(userService, never()).getById(any());
     }
 
     @Test
@@ -124,11 +147,36 @@ class OrgInviteServiceImplTest {
     }
 
     @Test
+    @DisplayName("acceptInvite: 当前用户必须匹配邀请邮箱或手机号")
+    void acceptInvite_rejectsRecipientMismatch() {
+        LocalDateTime now = LocalDateTime.of(2026, 4, 25, 12, 0);
+        OrgInvite invite = invite("BOUND01", OrgInviteStatus.PENDING, now.plusDays(1), 9L, "11,22");
+        invite.setEmail("agent@pengcheng.com");
+        invite.setPhone("13800000000");
+        SysUser user = user(100L, 1L);
+        user.setEmail("other@pengcheng.com");
+        user.setPhone("13900000000");
+        when(userService.getById(100L)).thenReturn(user);
+        doReturn(now).when(service).currentTime();
+        doReturn(invite).when(service).getByInviteCode("BOUND01");
+
+        assertThatThrownBy(() -> service.acceptInvite("BOUND01", 100L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("接收人");
+
+        verify(userService, never()).updateById(any(SysUser.class));
+        verify(userRoleMapper, never()).insert(any(SysUserRole.class));
+        verify(inviteMapper, never()).updateById(any(OrgInvite.class));
+    }
+
+    @Test
     @DisplayName("acceptInvite: 接受后写入 accepted_user/status 并绑定部门和缺失角色")
     void acceptInvite_marksAcceptedAndBindsDeptAndRoles() {
         LocalDateTime now = LocalDateTime.of(2026, 4, 25, 12, 0);
         OrgInvite invite = invite("ACCEPT01", OrgInviteStatus.PENDING, now.plusDays(1), 9L, "11,22");
+        invite.setEmail("Agent@Pengcheng.com");
         SysUser user = user(100L, 1L);
+        user.setEmail("agent@pengcheng.com");
         when(deptService.getById(9L)).thenReturn(dept(9L));
         when(roleService.listByIds(List.of(11L, 22L))).thenReturn(List.of(role(11L), role(22L)));
         when(userService.getById(100L)).thenReturn(user);

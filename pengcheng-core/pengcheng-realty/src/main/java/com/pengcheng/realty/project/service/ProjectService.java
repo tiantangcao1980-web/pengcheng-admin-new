@@ -104,7 +104,7 @@ public class ProjectService {
         }
         wrapper.orderByDesc(Project::getCreateTime);
 
-        IPage<Project> page = projectMapper.selectPage(
+        IPage<Project> page = projectMapper.selectPageWithScope(
                 new Page<>(query.getPage(), query.getPageSize()), wrapper);
 
         List<ProjectVO> voList = page.getRecords().stream()

@@ -318,7 +318,7 @@ public class ReceivableService {
         if (q.getDueDateTo() != null) w.le(ReceivablePlan::getDueDate, q.getDueDateTo());
         w.orderByAsc(ReceivablePlan::getDueDate);
 
-        IPage<ReceivablePlan> page = planMapper.selectPage(
+        IPage<ReceivablePlan> page = planMapper.selectPageWithScope(
                 new Page<>(q.getPage(), q.getPageSize()), w);
         return PageResult.of(page.getRecords(), page.getTotal(), page.getCurrent(), page.getSize());
     }

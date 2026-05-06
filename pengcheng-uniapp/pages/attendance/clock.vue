@@ -34,14 +34,6 @@
 			</view>
 		</view>
 
-		<!-- 拍照预览 -->
-		<view class="camera-section" v-if="photoPath">
-			<image class="photo-preview" :src="photoPath" mode="aspectFill" />
-			<view class="photo-actions">
-				<n-button size="small" @tap="retakePhoto">重拍</n-button>
-			</view>
-		</view>
-
 		<!-- 打卡按钮 -->
 		<view class="clock-action">
 			<view class="clock-btn" :class="{ disabled: !canClock }" @tap="handleClock">
@@ -50,15 +42,6 @@
 			</view>
 		</view>
 	</view>
-	
-	<!-- 拍照提示弹窗 -->
-	<n-modal v-model:show="showCameraTip" preset="dialog" title="拍照打卡" :closable="false">
-		<text>是否需要拍照记录打卡？</text>
-		<template #action>
-			<n-button @click="confirmClock(false)">跳过拍照</n-button>
-			<n-button type="primary" @click="takePhotoAndClock">拍照打卡</n-button>
-		</template>
-	</n-modal>
 </template>
 
 <script>
@@ -77,10 +60,7 @@
 				canClock: false,
 				locationError: '',
 				clocking: false,
-				timer: null,
-				photoPath: '',
-				showCameraTip: false,
-				pendingClockType: ''
+				timer: null
 			}
 		},
 		computed: {
@@ -155,80 +135,28 @@
 			},
 			async handleClock() {
 				if (!this.canClock || this.clocking) return
-				this.pendingClockType = this.clockInTime ? 'out' : 'in'
-				this.showCameraTip = true
+				await this.submitClock(this.clockInTime ? 'out' : 'in')
 			},
-			async confirmClock(withPhoto) {
-				this.showCameraTip = false
-				if (withPhoto) {
-					this.takePhotoAndClock()
-				} else {
-					await this.submitClock(null)
-				}
-			},
-			async takePhotoAndClock() {
-				try {
-					const res = await new Promise((resolve, reject) => {
-						uni.chooseImage({
-							count: 1,
-							sizeType: ['compressed'],
-							sourceType: ['camera'],
-							success: resolve,
-							fail: reject
-						})
-					})
-					this.photoPath = res.tempFilePaths[0]
-					await this.submitClock(res.tempFiles[0])
-				} catch (err) {
-					uni.showToast({ title: '拍照取消', icon: 'none' })
-				}
-			},
-			async submitClock(photoFile) {
+			async submitClock(clockType) {
 				if (this.clocking) return
 				this.clocking = true
 				try {
 					const now = new Date()
 					const formData = {
-						type: this.pendingClockType,
+						type: clockType,
 						latitude: this.latitude,
 						longitude: this.longitude,
 						clockTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
 					}
-					if (photoFile) {
-						await this.uploadAndClock(formData, photoFile)
-					} else {
-						await clockAttendance(formData)
-					}
+					await clockAttendance(formData)
 					uni.showToast({ title: '打卡成功', icon: 'success' })
-					this.photoPath = ''
 					this.loadTodayRecords()
 				} catch (err) {
 					uni.showToast({ title: err.message || '打卡失败', icon: 'none' })
 				} finally {
 					this.clocking = false
 				}
-			},
-			async uploadAndClock(formData, photoFile) {
-				return new Promise((resolve, reject) => {
-					uni.uploadFile({
-						url: '/api/attendance/clock',
-						filePath: photoFile.path,
-						name: 'photo',
-						formData: formData,
-						success: (res) => {
-							const data = JSON.parse(res.data)
-							if (data.code === 200) resolve(data)
-							else reject(new Error(data.message || '打卡失败'))
-						},
-						fail: (err) => reject(new Error('上传失败'))
-					})
-				})
-			},
-			retakePhoto() {
-				this.photoPath = ''
-				this.takePhotoAndClock()
-			},
-			goBack() { uni.navigateBack() },
+			}
 		}
 	}
 </script>
@@ -275,12 +203,4 @@
 	}
 	.clock-btn-text { font-size: 30rpx; color: #FFF; font-weight: 600; }
 	.clock-btn-time { font-size: 40rpx; color: #FFF; font-weight: 700; margin-top: 8rpx; }
-	
-	.camera-section {
-		margin: 20rpx; background: #FFF; border-radius: 16rpx; overflow: hidden;
-	}
-	.photo-preview { width: 100%; height: 400rpx; }
-	.photo-actions {
-		display: flex; justify-content: flex-end; padding: 12rpx;
-	}
 </style>

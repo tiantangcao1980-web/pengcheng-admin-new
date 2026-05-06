@@ -19,6 +19,7 @@ import com.pengcheng.realty.payment.mapper.PaymentApprovalMapper;
 import com.pengcheng.realty.payment.mapper.PaymentRequestMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -78,6 +79,11 @@ public class PaymentService {
     public static final int APPROVAL_RESULT_PASS = 1;
     /** 审批结果：驳回 */
     public static final int APPROVAL_RESULT_REJECT = 2;
+
+    private static final BigDecimal DEFAULT_TOLERANCE_AMOUNT = BigDecimal.valueOf(1, 2);
+
+    @Value("${pay.tolerance-amount:0.01}")
+    private BigDecimal toleranceAmount = DEFAULT_TOLERANCE_AMOUNT;
 
     /**
      * 创建付款申请
@@ -179,7 +185,7 @@ public class PaymentService {
         }
         wrapper.orderByDesc(PaymentRequest::getCreateTime);
 
-        IPage<PaymentRequest> page = paymentRequestMapper.selectPage(
+        IPage<PaymentRequest> page = paymentRequestMapper.selectPageWithScope(
                 new Page<>(query.getPage(), query.getPageSize()), wrapper);
 
         List<PaymentVO> voList = page.getRecords().stream()
@@ -367,7 +373,7 @@ public class PaymentService {
      * @return 是否成功处理；false 会让通道稍后重试
      */
     @Transactional
-    public boolean updatePayStatus(String orderNo, String tradeNo, String channel, Double amount) {
+    public boolean updatePayStatus(String orderNo, String tradeNo, String channel, BigDecimal amount) {
         return updatePayStatus(orderNo, tradeNo, channel, amount, null, null);
     }
 
@@ -381,7 +387,7 @@ public class PaymentService {
     public boolean updatePayStatus(String orderNo,
                                    String tradeNo,
                                    String channel,
-                                   Double amount,
+                                   BigDecimal amount,
                                    String notifyId,
                                    String rawPayload) {
         if (orderNo == null || orderNo.isBlank()) {
@@ -390,7 +396,7 @@ public class PaymentService {
         if (channel == null || channel.isBlank()) {
             throw new IllegalArgumentException("支付渠道不能为空");
         }
-        BigDecimal amountBd = amount == null ? BigDecimal.ZERO : BigDecimal.valueOf(amount);
+        BigDecimal amountBd = amount == null ? BigDecimal.ZERO : amount;
 
         PaymentRequest request = paymentRequestMapper.selectOne(
                 new LambdaQueryWrapper<PaymentRequest>().eq(PaymentRequest::getOrderNo, orderNo));
@@ -419,9 +425,9 @@ public class PaymentService {
             return false;
         }
 
-        // 金额一致性校验（误差 1 分以内视为相等）
+        // 金额一致性校验（默认误差 1 分以内视为相等，可由配置覆盖）
         if (request.getAmount() != null
-                && request.getAmount().subtract(amountBd).abs().compareTo(new BigDecimal("0.01")) > 0) {
+                && request.getAmount().subtract(amountBd).abs().compareTo(effectiveToleranceAmount()) > 0) {
             log.error("[支付回调] 金额不一致：orderNo={}, expect={}, actual={}",
                     orderNo, request.getAmount(), amountBd);
             logNotify(notifyId, channel, orderNo, tradeNo, amountBd, rawPayload,
@@ -443,6 +449,13 @@ public class PaymentService {
 
         log.info("[支付回调] 订单入账成功：orderNo={}, channel={}, tradeNo={}", orderNo, channel, tradeNo);
         return true;
+    }
+
+    private BigDecimal effectiveToleranceAmount() {
+        if (toleranceAmount == null || toleranceAmount.signum() < 0) {
+            return DEFAULT_TOLERANCE_AMOUNT;
+        }
+        return toleranceAmount;
     }
 
     /**

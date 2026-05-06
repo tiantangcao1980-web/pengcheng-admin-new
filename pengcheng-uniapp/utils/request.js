@@ -4,6 +4,7 @@
  */
 import { isAesEncryptedData, decryptResponseData } from './crypto.js'
 import { getApiBaseUrl, joinBaseUrl } from './config.js'
+import { isSuccessCode, isUnauthorizedError, resolveApiErrorMessage } from './errorCodes.js'
 
 const CACHEABLE_POST_ENDPOINTS = new Set([
   '/api/app/customer/report',
@@ -72,8 +73,8 @@ const request = (options) => {
 
         if (res.statusCode === 200) {
           const data = res.data
-          // 后端统一返回格式 { code, msg, data }
-          if (data.code === 200 || data.code === 0) {
+          // 后端统一返回格式 { code, message, data }，兼容历史 msg 字段
+          if (isSuccessCode(data.code)) {
             // 检查响应数据是否是AES加密的，自动解密
             if (isAesEncryptedData(data.data)) {
               decryptResponseData(data.data)
@@ -87,24 +88,33 @@ const request = (options) => {
             } else {
               resolve(data)
             }
-          } else if (data.code === 401) {
+          } else if (isUnauthorizedError(data.code, res.statusCode)) {
             // Token过期，跳转登录
             uni.removeStorageSync('token')
             uni.removeStorageSync('userInfo')
             uni.reLaunch({ url: '/pages/login/index' })
-            rejectWith(data.msg || '登录已过期', { code: data.code, statusCode: res.statusCode })
+            rejectWith(resolveApiErrorMessage(data, res.statusCode, '登录已过期'), {
+              code: data.code,
+              statusCode: res.statusCode,
+              data
+            })
           } else {
-            uni.showToast({ title: data.msg || '请求失败', icon: 'none' })
-            rejectWith(data.msg || '请求失败', { code: data.code, statusCode: res.statusCode, data })
+            const message = resolveApiErrorMessage(data, res.statusCode)
+            uni.showToast({ title: message, icon: 'none' })
+            rejectWith(message, { code: data.code, statusCode: res.statusCode, data })
           }
-        } else if (res.statusCode === 401) {
+        } else if (isUnauthorizedError(res.data?.code, res.statusCode)) {
           uni.removeStorageSync('token')
           uni.removeStorageSync('userInfo')
           uni.reLaunch({ url: '/pages/login/index' })
-          rejectWith('登录已过期', { statusCode: res.statusCode })
+          rejectWith(resolveApiErrorMessage(res.data, res.statusCode, '登录已过期'), {
+            code: res.data?.code,
+            statusCode: res.statusCode,
+            data: res.data
+          })
         } else {
           const body = res.data || {}
-          const message = body.msg || body.message || `请求失败(${res.statusCode})`
+          const message = resolveApiErrorMessage(body, res.statusCode)
           uni.showToast({ title: message, icon: 'none' })
           rejectWith(message, { code: body.code, statusCode: res.statusCode, data: body })
         }
@@ -157,7 +167,7 @@ export const upload = (url, filePath, name = 'file') => {
       success: (res) => {
         if (res.statusCode === 200) {
           const data = JSON.parse(res.data)
-          if (data.code === 200 || data.code === 0) {
+          if (isSuccessCode(data.code)) {
             // 检查上传响应数据是否加密
             if (isAesEncryptedData(data.data)) {
               decryptResponseData(data.data)
@@ -170,10 +180,10 @@ export const upload = (url, filePath, name = 'file') => {
               resolve(data)
             }
           } else {
-            reject(new Error(data.msg || '上传失败'))
+            reject(new Error(resolveApiErrorMessage(data, res.statusCode, '上传失败')))
           }
         } else {
-          reject(new Error('上传失败'))
+          reject(new Error(resolveApiErrorMessage(undefined, res.statusCode, '上传失败')))
         }
       },
       fail: reject

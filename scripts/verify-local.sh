@@ -18,6 +18,9 @@ run() {
 cd "$ROOT"
 
 run git diff --check
+run node scripts/verify-crm-release-scope.js
+run node scripts/verify-oa-journeys.js
+run node scripts/verify-release-readiness.js
 
 if [[ "$MODE" == "--full" ]]; then
   run mvn -q test

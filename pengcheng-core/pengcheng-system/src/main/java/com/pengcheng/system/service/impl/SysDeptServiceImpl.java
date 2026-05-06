@@ -52,6 +52,35 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
     }
 
     @Override
+    public SysDept createCompanyRoot(String companyName, String leader, String phone, String email) {
+        String normalizedCompanyName = normalizeText(companyName);
+        if (!StringUtils.hasText(normalizedCompanyName)) {
+            throw new BusinessException("企业名称不能为空");
+        }
+        if (normalizedCompanyName.length() > 50) {
+            throw new BusinessException("企业名称不能超过50个字符");
+        }
+        long duplicateCount = this.count(new LambdaQueryWrapper<SysDept>()
+                .eq(SysDept::getParentId, 0L)
+                .eq(SysDept::getDeptName, normalizedCompanyName));
+        if (duplicateCount > 0) {
+            throw new BusinessException("企业名称已存在");
+        }
+
+        SysDept companyRoot = new SysDept();
+        companyRoot.setParentId(0L);
+        companyRoot.setAncestors("0");
+        companyRoot.setDeptName(normalizedCompanyName);
+        companyRoot.setSort(0);
+        companyRoot.setLeader(normalizeText(leader));
+        companyRoot.setPhone(normalizeText(phone));
+        companyRoot.setEmail(normalizeText(email));
+        companyRoot.setStatus(1);
+        this.save(companyRoot);
+        return companyRoot;
+    }
+
+    @Override
     public void update(SysDept dept) {
         SysDept existDept = this.getById(dept.getId());
         if (existDept == null) {
@@ -158,5 +187,9 @@ public class SysDeptServiceImpl extends ServiceImpl<SysDeptMapper, SysDept> impl
             }
         }
         return children.isEmpty() ? null : children;
+    }
+
+    private String normalizeText(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 }

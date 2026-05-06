@@ -19,6 +19,9 @@ public class AiChatVO {
     /** AI回复内容 */
     private String reply;
 
+    /** 统一 Copilot 响应内容（与 Web 管理端保持一致） */
+    private String content;
+
     /** 会话ID */
     private String conversationId;
 

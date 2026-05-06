@@ -132,8 +132,10 @@ class PaymentCallbackIdempotencyTest {
                 .build();
         paymentRequestMapper.insert(request);
 
-        boolean first = paymentService.updatePayStatus(orderNo, "TRADE-001", "alipay", 100.0, notifyId, "{\"round\":1}");
-        boolean second = paymentService.updatePayStatus(orderNo, "TRADE-001", "alipay", 100.0, notifyId, "{\"round\":2}");
+        boolean first = paymentService.updatePayStatus(orderNo, "TRADE-001", "alipay",
+                new BigDecimal("100.00"), notifyId, "{\"round\":1}");
+        boolean second = paymentService.updatePayStatus(orderNo, "TRADE-001", "alipay",
+                new BigDecimal("100.00"), notifyId, "{\"round\":2}");
 
         assertThat(first).isTrue();
         assertThat(second).isTrue();

@@ -77,9 +77,11 @@ public class DataPermissionInterceptor implements InnerInterceptor, ApplicationC
         String originalSql = boundSql.getSql();
         String filterSql;
 
-        // 判断是否为房产业务数据权限（有 allianceAlias 或 projectAlias）
+        // 判断是否为房产业务数据权限（有 allianceAlias / projectAlias / projectContactAlias / dealAlias）
         boolean isRealtyScope = StringUtils.hasText(dataScope.allianceAlias())
-                || StringUtils.hasText(dataScope.projectAlias());
+                || StringUtils.hasText(dataScope.projectAlias())
+                || StringUtils.hasText(dataScope.projectContactAlias())
+                || StringUtils.hasText(dataScope.dealAlias());
 
         if (isRealtyScope) {
             filterSql = buildRealtyDataScopeFilter(userId, dataScope, roleMapper);
@@ -134,8 +136,8 @@ public class DataPermissionInterceptor implements InnerInterceptor, ApplicationC
      * <p>
      * 角色-数据范围映射：
      * <ul>
-     *   <li>驻场 → 仅负责项目的客户（通过 customer_project + project 关联 creator_id）</li>
-     *   <li>渠道 → 仅对接联盟商的客户（通过 alliance.channel_user_id）</li>
+     *   <li>驻场 → 仅负责项目的客户、直接负责的项目，或关联这些客户的成交/回款</li>
+     *   <li>渠道 → 仅对接联盟商的客户/成交/回款（通过 alliance.channel_user_id）</li>
      *   <li>驻场总监/渠道总监/行政总监/行政文员 → 全部（不加过滤）</li>
      *   <li>联盟商负责人 → 仅本联盟商数据（通过 alliance.user_id）</li>
      * </ul>
@@ -179,12 +181,44 @@ public class DataPermissionInterceptor implements InnerInterceptor, ApplicationC
                         + ")");
             }
 
+            // 驻场角色：仅直接负责的项目
+            if (roleCodes.contains(ROLE_RESIDENT) && StringUtils.hasText(dataScope.projectContactAlias())) {
+                String projectContactAlias = dataScope.projectContactAlias();
+                conditions.add(projectContactAlias
+                        + " = (SELECT nickname FROM sys_user WHERE id = " + userId + ")");
+            }
+
+            // 驻场角色：仅负责项目关联客户的成交/回款
+            if (roleCodes.contains(ROLE_RESIDENT) && StringUtils.hasText(dataScope.dealAlias())) {
+                String dealAlias = dataScope.dealAlias();
+                conditions.add(dealAlias + " IN ("
+                        + "SELECT cd.id FROM customer_deal cd "
+                        + "INNER JOIN customer_project cp ON cd.customer_id = cp.customer_id "
+                        + "INNER JOIN project p ON cp.project_id = p.id "
+                        + "WHERE p.contact_person = (SELECT nickname FROM sys_user WHERE id = " + userId + ")"
+                        + " AND cd.deleted = 0"
+                        + " AND p.deleted = 0"
+                        + ")");
+            }
+
             // 渠道角色：仅对接联盟商的客户
             if (roleCodes.contains(ROLE_CHANNEL) && StringUtils.hasText(dataScope.allianceAlias())) {
                 String allianceAlias = dataScope.allianceAlias();
                 conditions.add(allianceAlias + " IN ("
                         + "SELECT id FROM alliance WHERE channel_user_id = " + userId
                         + " AND deleted = 0"
+                        + ")");
+            }
+            if (roleCodes.contains(ROLE_CHANNEL) && StringUtils.hasText(dataScope.dealAlias())) {
+                String dealAlias = dataScope.dealAlias();
+                conditions.add(dealAlias + " IN ("
+                        + "SELECT cd.id FROM customer_deal cd "
+                        + "INNER JOIN customer c ON cd.customer_id = c.id "
+                        + "INNER JOIN alliance a ON c.alliance_id = a.id "
+                        + "WHERE a.channel_user_id = " + userId
+                        + " AND cd.deleted = 0"
+                        + " AND c.deleted = 0"
+                        + " AND a.deleted = 0"
                         + ")");
             }
 
@@ -194,6 +228,18 @@ public class DataPermissionInterceptor implements InnerInterceptor, ApplicationC
                 conditions.add(allianceAlias + " IN ("
                         + "SELECT id FROM alliance WHERE user_id = " + userId
                         + " AND deleted = 0"
+                        + ")");
+            }
+            if (roleCodes.contains(ROLE_ALLIANCE_MANAGER) && StringUtils.hasText(dataScope.dealAlias())) {
+                String dealAlias = dataScope.dealAlias();
+                conditions.add(dealAlias + " IN ("
+                        + "SELECT cd.id FROM customer_deal cd "
+                        + "INNER JOIN customer c ON cd.customer_id = c.id "
+                        + "INNER JOIN alliance a ON c.alliance_id = a.id "
+                        + "WHERE a.user_id = " + userId
+                        + " AND cd.deleted = 0"
+                        + " AND c.deleted = 0"
+                        + " AND a.deleted = 0"
                         + ")");
             }
 

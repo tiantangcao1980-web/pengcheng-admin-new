@@ -54,7 +54,7 @@
 				approvalId: '',
 				approvalType: '',
 				detail: {},
-				canApprove: true,
+				canApprove: false,
 				showRejectModal: false,
 				rejectReason: '',
 				submitting: false
@@ -95,8 +95,11 @@
 				try {
 					const res = await getApprovalDetail(this.approvalId, this.approvalType)
 					this.detail = res.data || {}
-					this.canApprove = [1, 2].includes(this.detail.status)
-				} catch (err) { console.error(err) }
+					this.canApprove = [1, 2].includes(Number(this.detail.status))
+				} catch (err) {
+					this.canApprove = false
+					console.error(err)
+				}
 			},
 			async handleApprove(approved) {
 				if (this.submitting) return

@@ -167,6 +167,21 @@ const dataScopeOptions = [
   { label: '仅本人数据权限', value: 5 }
 ]
 
+const dataScopeLabelMap: Record<number, string> = {
+  1: '全部数据',
+  2: '自定义部门',
+  3: '本部门',
+  4: '本部门及以下',
+  5: '仅本人'
+}
+
+const dataScopeTagType = (scope?: number) => {
+  if (scope === 1) return 'error'
+  if (scope === 2) return 'warning'
+  if (scope === 5) return 'success'
+  return 'info'
+}
+
 // 表格数据
 const tableData = ref<SysRole[]>([])
 const loading = ref(false)
@@ -201,6 +216,19 @@ const columns: DataTableColumns<SysRole> = [
         NTag,
         { type: row.status === 1 ? 'success' : 'error', size: 'small' },
         { default: () => (row.status === 1 ? '启用' : '禁用') }
+      )
+    }
+  },
+  {
+    title: '数据权限',
+    key: 'dataScope',
+    width: 130,
+    render(row) {
+      const scope = row.dataScope || 1
+      return h(
+        NTag,
+        { type: dataScopeTagType(scope), size: 'small' },
+        { default: () => dataScopeLabelMap[scope] || '未配置' }
       )
     }
   },
@@ -396,6 +424,10 @@ async function handleEdit(row: SysRole) {
 async function handleSubmit() {
   try {
     await formRef.value?.validate()
+    if (formData.dataScope === 2 && deptIds.value.length === 0) {
+      message.warning('请选择部门权限')
+      return
+    }
     submitLoading.value = true
 
     // 合并选中的节点和半选的父节点

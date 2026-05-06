@@ -33,7 +33,12 @@
         <n-card v-for="tool in tools" :key="tool.name" size="small" class="tool-card" :class="{ disabled: !tool.enabled }">
           <div class="tool-header">
             <span class="tool-name">{{ tool.name }}</span>
-            <n-switch :value="tool.enabled" size="small" @update:value="(v: boolean) => toggleTool(tool.name, v)" />
+            <n-switch
+              :value="tool.enabled"
+              :disabled="!canManage"
+              size="small"
+              @update:value="(v: boolean) => toggleTool(tool.name, v)"
+            />
           </div>
           <div class="tool-desc">{{ tool.description }}</div>
 
@@ -44,7 +49,7 @@
           </n-collapse>
 
           <div class="tool-actions" style="margin-top: 8px">
-            <n-button size="tiny" @click="openTest(tool)">测试执行</n-button>
+            <n-button size="tiny" :disabled="!canExecute" @click="openTest(tool)">测试执行</n-button>
           </div>
         </n-card>
       </div>
@@ -77,8 +82,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { useMessage } from 'naive-ui'
 import { request } from '@/utils/request'
+import { useUserStore } from '@/stores/user'
 
 const message = useMessage()
+const userStore = useUserStore()
 const tools = ref<any[]>([])
 const showTest = ref(false)
 const testTool = ref<any>(null)
@@ -88,6 +95,8 @@ const testResult = ref<any>(null)
 const testing = ref(false)
 
 const enabledCount = computed(() => tools.value.filter(t => t.enabled).length)
+const canExecute = computed(() => userStore.hasPermission('ai:mcp:execute'))
+const canManage = computed(() => userStore.hasPermission('ai:mcp:manage'))
 
 async function loadTools() {
   try {
@@ -97,6 +106,11 @@ async function loadTools() {
 }
 
 async function toggleTool(name: string, enabled: boolean) {
+  if (!canManage.value) {
+    message.warning('无权管理 MCP 工具')
+    loadTools()
+    return
+  }
   const url = enabled ? `/mcp/tools/${name}/enable` : `/mcp/tools/${name}/disable`
   await request({ url, method: 'post' })
   message.success(enabled ? '已启用' : '已禁用')
@@ -112,6 +126,10 @@ function formatSchema(schema: any) {
 }
 
 function openTest(tool: any) {
+  if (!canExecute.value) {
+    message.warning('无权执行 MCP 工具')
+    return
+  }
   testTool.value = tool
   testArgs.value = {}
   testResult.value = null
@@ -124,6 +142,10 @@ function openTest(tool: any) {
 
 async function executeTest() {
   if (!testTool.value) return
+  if (!canExecute.value) {
+    message.warning('无权执行 MCP 工具')
+    return
+  }
   testing.value = true
   testResult.value = null
   try {

@@ -10,6 +10,7 @@ import com.pengcheng.auth.enums.ClientType;
 import com.pengcheng.auth.enums.LoginType;
 import com.pengcheng.common.exception.BusinessException;
 import com.pengcheng.common.result.Result;
+import com.pengcheng.system.entity.SysDept;
 import com.pengcheng.system.entity.SysMenu;
 import com.pengcheng.system.entity.SysRole;
 import com.pengcheng.system.entity.SysUser;
@@ -20,6 +21,7 @@ import com.pengcheng.sms.SmsServiceFactory;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -40,6 +42,7 @@ public class AdminAuthController {
     private final SysMenuService menuService;
     private final SysRoleService roleService;
     private final SysUserRoleService userRoleService;
+    private final SysDeptService deptService;
     private final SystemConfigHelper configHelper;
     private final StringRedisTemplate redisTemplate;
     private final SmsServiceFactory smsServiceFactory;
@@ -214,6 +217,7 @@ public class AdminAuthController {
      * 用户注册
      */
     @PostMapping("/register")
+    @Transactional(rollbackFor = Exception.class)
     public Result<?> register(@RequestBody RegisterRequest request) {
         if (!configHelper.isRegisterEnabled()) {
             throw new BusinessException("系统暂未开放注册");
@@ -270,6 +274,16 @@ public class AdminAuthController {
         user.setUpdateTime(LocalDateTime.now());
         user.setStatus(configHelper.isRegisterNeedAudit() ? 2 : 1);
 
+        if (request.getCompanyName() != null && !request.getCompanyName().trim().isEmpty()) {
+            SysDept companyRoot = deptService.createCompanyRoot(
+                    request.getCompanyName(),
+                    user.getNickname(),
+                    user.getPhone(),
+                    user.getEmail()
+            );
+            user.setDeptId(companyRoot.getId());
+        }
+
         userService.save(user);
 
         String defaultRoleCode = configHelper.getRegisterDefaultRole();
@@ -298,6 +312,7 @@ public class AdminAuthController {
         private String username;
         private String password;
         private String nickname;
+        private String companyName;
         private String email;
         private String phone;
         private String uuid;

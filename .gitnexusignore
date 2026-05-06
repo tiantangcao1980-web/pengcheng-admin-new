@@ -1,0 +1,19 @@
+# Build outputs and dependency caches
+**/target/
+**/dist/
+**/node_modules/
+**/unpackage/
+
+# Generated frontend bundle copied into the Spring Boot starter
+pengcheng-starter/src/main/resources/static/
+
+# Local analysis/runtime state
+.gitnexus/
+.omx/state/
+.omx/logs/
+.omx/metrics.json
+
+# Local agent/plugin work areas
+.claude/worktrees/
+.claude/skills/
+.super-skill/

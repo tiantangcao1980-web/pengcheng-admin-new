@@ -15,6 +15,15 @@ public interface SysUserNoticeMapper extends BaseMapper<SysUserNotice> {
     /**
      * 获取用户未读通知数量
      */
-    @Select("SELECT COUNT(*) FROM sys_user_notice WHERE user_id = #{userId} AND is_read = 0")
+    @Select("""
+            SELECT COUNT(*)
+            FROM sys_notice n
+            LEFT JOIN sys_user_notice un
+                ON un.notice_id = n.id
+                AND un.user_id = #{userId}
+            WHERE n.status = 1
+                AND n.deleted = 0
+                AND COALESCE(un.is_read, 0) = 0
+            """)
     int selectUnreadCount(@Param("userId") Long userId);
 }

@@ -261,6 +261,18 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/org/post/index.vue'),
         meta: { title: '岗位管理', icon: 'IdCardOutline' }
       },
+      {
+        path: 'org/invite',
+        name: 'OrgInvite',
+        component: () => import('@/views/org/invite/index.vue'),
+        meta: { title: '成员邀请', icon: 'MailOutline' }
+      },
+      {
+        path: 'org/invite/accept',
+        name: 'OrgInviteAccept',
+        component: () => import('@/views/org/invite/accept.vue'),
+        meta: { title: '接受邀请', hideInMenu: true }
+      },
 
       // ========== 6. 系统管理 ==========
       {

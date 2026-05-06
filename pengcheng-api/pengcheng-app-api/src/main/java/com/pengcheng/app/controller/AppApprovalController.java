@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.pengcheng.app.dto.AppApproveDTO;
 import com.pengcheng.app.dto.ApprovalDetailVO;
 import com.pengcheng.app.dto.ApprovalPendingVO;
+import com.pengcheng.common.exception.BizErrorCode;
 import com.pengcheng.common.result.Result;
 import com.pengcheng.hr.attendance.entity.CompensateRequest;
 import com.pengcheng.hr.attendance.entity.LeaveRequest;
@@ -38,6 +39,11 @@ import java.util.List;
 @RequiredArgsConstructor
 @SaCheckLogin
 public class AppApprovalController {
+
+    static final int DETAIL_STATUS_PENDING = 1;
+    static final int DETAIL_STATUS_IN_PROGRESS = 2;
+    static final int DETAIL_STATUS_APPROVED = 3;
+    static final int DETAIL_STATUS_REJECTED = 4;
 
     private final LeaveRequestMapper leaveRequestMapper;
     private final CompensateRequestMapper compensateRequestMapper;
@@ -156,20 +162,23 @@ public class AppApprovalController {
      */
     @PostMapping("/{id}/approve")
     public Result<Void> approve(@PathVariable Long id, @RequestBody AppApproveDTO dto) {
-        Long approverId = StpUtil.getLoginIdAsLong();
-        String type = dto.getType();
+        String type = dto == null ? null : dto.getType();
+        Boolean approved = dto == null ? null : dto.getApproved();
 
         if (type == null || type.isBlank()) {
-            return Result.fail(400, "审批类型不能为空");
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "审批类型不能为空");
+        }
+        if (approved == null) {
+            return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "审批结果不能为空");
         }
 
         switch (type) {
-            case "leave" -> approveLeave(id, dto.getApproved());
-            case "compensate" -> approveCompensate(id, dto.getApproved());
-            case "expense", "advance", "prepay" -> approvePayment(id, approverId, dto.getApproved(), dto.getReason());
-            case "commission" -> approveCommission(id, approverId, dto.getApproved(), dto.getReason());
+            case "leave" -> approveLeave(id, approved);
+            case "compensate" -> approveCompensate(id, approved);
+            case "expense", "advance", "prepay" -> approvePayment(id, currentUserId(), approved, dto.getReason());
+            case "commission" -> approveCommission(id, currentUserId(), approved, dto.getReason());
             default -> {
-                return Result.fail(400, "无效的审批类型: " + type);
+                return Result.fail(BizErrorCode.BAD_REQUEST.getCode(), "无效的审批类型: " + type);
             }
         }
         return Result.ok();
@@ -187,7 +196,7 @@ public class AppApprovalController {
                 .type("leave")
                 .applicantName(resolveUserName(lr.getUserId()))
                 .summary(buildLeaveSummary(lr))
-                .status(lr.getStatus())
+                .status(mapSimpleApprovalStatus(lr.getStatus()))
                 .applyTime(lr.getCreateTime())
                 .histories(List.of()) // 请假为单级审批，无流转历史
                 .build();
@@ -203,7 +212,7 @@ public class AppApprovalController {
                 .type("compensate")
                 .applicantName(resolveUserName(cr.getUserId()))
                 .summary("调休申请 - " + cr.getCompensateDate())
-                .status(cr.getStatus())
+                .status(mapSimpleApprovalStatus(cr.getStatus()))
                 .applyTime(cr.getCreateTime())
                 .histories(List.of())
                 .build();
@@ -258,7 +267,7 @@ public class AppApprovalController {
                 .applicantName(resolveUserName(c.getCreateBy()))
                 .summary("佣金审核 - 应收: " + c.getReceivableAmount())
                 .amount(c.getReceivableAmount())
-                .status(c.getAuditStatus())
+                .status(mapSimpleApprovalStatus(c.getAuditStatus()))
                 .applyTime(c.getCreateTime())
                 .histories(histories)
                 .build();
@@ -316,6 +325,22 @@ public class AppApprovalController {
         if (userId == null) return "未知";
         SysUser user = userService.getById(userId);
         return user != null ? user.getNickname() : "未知";
+    }
+
+    private Long currentUserId() {
+        return StpUtil.getLoginIdAsLong();
+    }
+
+    static Integer mapSimpleApprovalStatus(Integer rawStatus) {
+        if (rawStatus == null) {
+            return null;
+        }
+        return switch (rawStatus) {
+            case 1 -> DETAIL_STATUS_PENDING;
+            case 2 -> DETAIL_STATUS_APPROVED;
+            case 3 -> DETAIL_STATUS_REJECTED;
+            default -> rawStatus;
+        };
     }
 
     private String buildLeaveSummary(LeaveRequest lr) {

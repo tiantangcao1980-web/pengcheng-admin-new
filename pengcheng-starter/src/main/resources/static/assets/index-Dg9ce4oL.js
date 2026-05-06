@@ -1,0 +1,1 @@
+import{d as r,ay as s,c as n,ab as c,R as p,o as u}from"./index-DGi7uzLV.js";const m=r({__name:"index",setup(_){const a=c(),o=p();return s(()=>{const{params:e}=a,t="/"+(Array.isArray(e.path)?e.path.join("/"):e.path);o.replace(t)}),(e,t)=>(u(),n("div"))}});export{m as default};

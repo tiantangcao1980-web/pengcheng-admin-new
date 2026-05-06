@@ -22,6 +22,28 @@ jobs:
     permissions:
       contents: read
       packages: write
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test123456
+          MYSQL_DATABASE: pengcheng_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
 
     steps:
       - uses: actions/checkout@v4
@@ -37,21 +59,40 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: |
+            pengcheng-ui/package-lock.json
+            pengcheng-uniapp/package-lock.json
 
       - name: Build Frontend
-        working-directory: pengcheng-admin/pengcheng-ui
+        working-directory: pengcheng-ui
         run: |
           npm ci
+          npm run typecheck
           npm run build
+
+      - name: Verify UniApp
+        working-directory: pengcheng-uniapp
+        run: |
+          npm ci
+          npm run verify
 
       - name: Copy Frontend to Backend Resources
         run: |
-          rm -rf pengcheng-admin/pengcheng-starter/src/main/resources/static/*
-          cp -r pengcheng-admin/pengcheng-ui/dist/* pengcheng-admin/pengcheng-starter/src/main/resources/static/
+          rm -rf pengcheng-starter/src/main/resources/static/*
+          cp -r pengcheng-ui/dist/* pengcheng-starter/src/main/resources/static/
 
       - name: Build Backend JAR
-        working-directory: pengcheng-admin
-        run: mvn clean package -DskipTests -B
+        env:
+          SPRING_PROFILES_ACTIVE: test
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_NAME: pengcheng_test
+          DB_USERNAME: root
+          DB_PASSWORD: test123456
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+        run: mvn clean verify -B
 
       - name: Log in to Container Registry
         uses: docker/login-action@v3
@@ -74,7 +115,7 @@ jobs:
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
-          context: pengcheng-admin
+          context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

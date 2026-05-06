@@ -1,12 +1,49 @@
 package com.pengcheng.message.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pengcheng.message.entity.SysNotice;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 /**
  * 系统通知 Mapper
  */
 @Mapper
 public interface SysNoticeMapper extends BaseMapper<SysNotice> {
+
+    /**
+     * 查询当前用户可见通知，并带出用户维度的已读状态。
+     */
+    @Select("""
+            <script>
+            SELECT
+                n.id,
+                n.title,
+                n.content,
+                n.notice_type,
+                n.status,
+                n.create_by,
+                n.create_name,
+                n.create_time,
+                n.update_time,
+                n.deleted,
+                CASE WHEN COALESCE(un.is_read, 0) = 1 THEN TRUE ELSE FALSE END AS read_flag,
+                COALESCE(un.is_read, 0) AS read_status
+            FROM sys_notice n
+            LEFT JOIN sys_user_notice un
+                ON un.notice_id = n.id
+                AND un.user_id = #{userId}
+            WHERE n.status = 1
+                AND n.deleted = 0
+            <if test="isRead != null">
+                AND COALESCE(un.is_read, 0) = #{isRead}
+            </if>
+            ORDER BY n.create_time DESC
+            </script>
+            """)
+    Page<SysNotice> selectUserNoticePage(Page<SysNotice> page,
+                                         @Param("userId") Long userId,
+                                         @Param("isRead") Integer isRead);
 }

@@ -1,6 +1,11 @@
 package com.pengcheng.realty.commission.service;
 
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.pengcheng.common.event.DataChangeEvent;
+import com.pengcheng.common.result.PageResult;
+import com.pengcheng.realty.commission.dto.CommissionQueryDTO;
+import com.pengcheng.realty.commission.dto.CommissionVO;
 import com.pengcheng.realty.commission.dto.CommissionDetailDTO;
 import com.pengcheng.realty.commission.entity.Commission;
 import com.pengcheng.realty.commission.entity.CommissionDetail;
@@ -165,6 +170,37 @@ class CommissionServiceAutoSettlementTest {
         assertThat(service.checkSettlementTrigger(1L)).isTrue();
         assertThat(service.checkSettlementTrigger(2L)).isTrue();
         assertThat(service.checkSettlementTrigger(3L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("pageCommissions 必须走带数据权限的 Mapper 方法")
+    void pageCommissionsUsesDataScopeMapper() {
+        Commission commission = Commission.builder()
+                .dealId(50001L)
+                .projectId(20001L)
+                .allianceId(10001L)
+                .receivableAmount(new BigDecimal("129000"))
+                .payableAmount(new BigDecimal("128000"))
+                .platformFee(new BigDecimal("1000"))
+                .auditStatus(1)
+                .build();
+        commission.setId(90001L);
+        Page<Commission> page = new Page<>(1, 10);
+        page.setRecords(List.of(commission));
+        page.setTotal(1);
+
+        when(commissionMapper.selectPageWithScope(any(Page.class), any(Wrapper.class))).thenReturn(page);
+
+        CommissionQueryDTO query = new CommissionQueryDTO();
+        query.setPage(1);
+        query.setPageSize(10);
+
+        PageResult<CommissionVO> result = service.pageCommissions(query);
+
+        assertThat(result.getTotal()).isEqualTo(1);
+        assertThat(result.getList()).hasSize(1);
+        verify(commissionMapper).selectPageWithScope(any(Page.class), any(Wrapper.class));
+        verify(commissionMapper, never()).selectPage(any(), any());
     }
 
 }

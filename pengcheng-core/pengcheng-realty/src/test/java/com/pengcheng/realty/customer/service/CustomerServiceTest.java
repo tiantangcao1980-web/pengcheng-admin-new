@@ -27,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -190,6 +191,45 @@ class CustomerServiceTest {
         assertThat(result.getList()).hasSize(1);
         assertThat(result.getList().get(0).getPhoneMasked()).isEqualTo("138****0000");
         assertThat(result.getList().get(0).getAgentPhoneMasked()).isEqualTo("139****0000");
+    }
+
+    @Test
+    @DisplayName("exportCustomersCsv 复用数据权限查询并仅导出脱敏联系方式")
+    void exportCustomersCsvUsesScopedListAndMaskedPhones() {
+        LocalDateTime reportTime = LocalDateTime.of(2026, 5, 6, 9, 30, 0);
+        Customer customer = Customer.builder()
+                .reportNo("BP202605060001")
+                .customerName("王,先生")
+                .phone("13800000000")
+                .visitCount(2)
+                .visitTime(reportTime)
+                .allianceId(100L)
+                .agentName("陈\"经理")
+                .agentPhone("13900000000")
+                .status(1)
+                .poolType(2)
+                .protectionExpireTime(reportTime.plusDays(3))
+                .lastFollowTime(reportTime.plusHours(2))
+                .build();
+        customer.setId(1L);
+        customer.setCreateTime(reportTime.minusHours(1));
+        when(customerMapper.selectListWithScope(any())).thenReturn(List.of(customer));
+
+        String csv = new String(service.exportCustomersCsv(
+                CustomerQueryDTO.builder().customerName("王").projectId(200L).build()), StandardCharsets.UTF_8);
+
+        assertThat(csv).startsWith("\uFEFF报备编号,客户姓氏,联系方式");
+        assertThat(csv).contains("BP202605060001");
+        assertThat(csv).contains("\"王,先生\"");
+        assertThat(csv).contains("138****0000");
+        assertThat(csv).contains("139****0000");
+        assertThat(csv).contains("\"陈\"\"经理\"");
+        assertThat(csv).contains("已报备");
+        assertThat(csv).contains("私海");
+        assertThat(csv).contains("2026-05-06 09:30:00");
+        assertThat(csv).doesNotContain("13800000000");
+        assertThat(csv).doesNotContain("13900000000");
+        verify(customerMapper).selectListWithScope(any());
     }
 
     @Test

@@ -2,6 +2,8 @@
 
 本文档说明各功能模块与后端接口的对接状态，便于客户部署及员工使用前验收。
 
+> 当前商业试运行验收以 `doc/COMMERCIAL-RELEASE-ACCEPTANCE.md` 和 `openspec/changes/commercial-delivery/release-readiness.json` 为准；本文保留模块接口对接说明。
+
 ## 一、已对接真实接口的模块（可交付）
 
 | 模块 | 前端入口 | 后端接口 | 说明 |

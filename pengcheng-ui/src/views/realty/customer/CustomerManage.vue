@@ -67,10 +67,16 @@
       </div>
 
       <div class="table-toolbar">
-        <n-button type="primary" @click="openCreateModal">
-          <template #icon><n-icon><AddOutline /></n-icon></template>
-          报备录入
-        </n-button>
+        <n-space>
+          <n-button type="primary" @click="openCreateModal">
+            <template #icon><n-icon><AddOutline /></n-icon></template>
+            报备录入
+          </n-button>
+          <n-button :loading="exporting" @click="handleExport">
+            <template #icon><n-icon><DownloadOutline /></n-icon></template>
+            导出CSV
+          </n-button>
+        </n-space>
       </div>
 
       <n-data-table
@@ -203,7 +209,7 @@ import {
   type FormInst,
   type FormRules
 } from 'naive-ui'
-import { AddOutline, EyeOutline, RefreshOutline, SearchOutline } from '@vicons/ionicons5'
+import { AddOutline, DownloadOutline, EyeOutline, RefreshOutline, SearchOutline } from '@vicons/ionicons5'
 import {
   realtyApi,
   type AllianceOption,
@@ -213,11 +219,13 @@ import {
   type CustomerVisitRecord,
   type ProjectOption
 } from '@/api/realty'
+import { downloadBlob } from '@/utils/request'
 
 const message = useMessage()
 
 const loading = ref(false)
 const submitting = ref(false)
+const exporting = ref(false)
 
 const tableData = ref<CustomerRecord[]>([])
 const projectOptions = ref<ProjectOption[]>([])
@@ -468,21 +476,49 @@ async function loadOptions() {
 async function loadTableData() {
   loading.value = true
   try {
-    const [startTime, endTime] = searchForm.timeRange || []
-    const res = await realtyApi.customerPage({
-      page: pagination.page,
-      pageSize: pagination.pageSize,
-      customerName: searchForm.customerName || undefined,
-      projectId: searchForm.projectId || undefined,
-      allianceId: searchForm.allianceId || undefined,
-      status: searchForm.status || undefined,
-      startTime: startTime ? formatForApi(startTime) : undefined,
-      endTime: endTime ? formatForApi(endTime) : undefined
-    })
+    const res = await realtyApi.customerPage(buildCustomerQueryParams())
     tableData.value = res.list || []
     pagination.itemCount = res.total || 0
   } finally {
     loading.value = false
+  }
+}
+
+function buildCustomerQueryParams() {
+  const [startTime, endTime] = searchForm.timeRange || []
+  return {
+    page: pagination.page,
+    pageSize: pagination.pageSize,
+    customerName: searchForm.customerName || undefined,
+    projectId: searchForm.projectId || undefined,
+    allianceId: searchForm.allianceId || undefined,
+    status: searchForm.status || undefined,
+    startTime: startTime ? formatForApi(startTime) : undefined,
+    endTime: endTime ? formatForApi(endTime) : undefined
+  }
+}
+
+function buildExportPath() {
+  const query = buildCustomerQueryParams()
+  const params = new URLSearchParams()
+  if (query.customerName) params.set('customerName', query.customerName)
+  if (query.projectId) params.set('projectId', String(query.projectId))
+  if (query.allianceId) params.set('allianceId', String(query.allianceId))
+  if (query.status) params.set('status', String(query.status))
+  if (query.startTime) params.set('startTime', query.startTime)
+  if (query.endTime) params.set('endTime', query.endTime)
+  const queryString = params.toString()
+  return queryString ? `/admin/customer/export?${queryString}` : '/admin/customer/export'
+}
+
+async function handleExport() {
+  exporting.value = true
+  try {
+    const date = new Date().toISOString().slice(0, 10)
+    await downloadBlob(buildExportPath(), `客户列表-${date}.csv`)
+    message.success('客户导出已开始')
+  } finally {
+    exporting.value = false
   }
 }
 

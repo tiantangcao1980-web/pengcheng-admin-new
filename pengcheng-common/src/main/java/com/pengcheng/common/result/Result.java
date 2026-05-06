@@ -1,5 +1,6 @@
 package com.pengcheng.common.result;
 
+import com.pengcheng.common.exception.BizErrorCode;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -27,7 +28,7 @@ public class Result<T> implements Serializable {
     }
 
     public static <T> Result<T> fail(String message) {
-        return fail(500, message);
+        return fail(BizErrorCode.BUSINESS_ERROR.getCode(), message);
     }
 
     public static <T> Result<T> fail(Integer code, String message) {

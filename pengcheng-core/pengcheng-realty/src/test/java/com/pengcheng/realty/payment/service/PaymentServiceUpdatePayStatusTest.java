@@ -1,6 +1,10 @@
 package com.pengcheng.realty.payment.service;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.pengcheng.common.result.PageResult;
+import com.pengcheng.realty.payment.dto.PaymentQueryDTO;
+import com.pengcheng.realty.payment.dto.PaymentVO;
 import com.pengcheng.realty.payment.entity.PayNotifyLog;
 import com.pengcheng.realty.payment.entity.PaymentRequest;
 import com.pengcheng.realty.payment.mapper.PayNotifyLogMapper;
@@ -14,6 +18,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,7 +68,7 @@ class PaymentServiceUpdatePayStatusTest {
         when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(null);
 
         boolean ok = service.updatePayStatus("PAY001", "2099", "alipay",
-                100.0, "N-1", "raw");
+                new BigDecimal("100.00"), "N-1", "raw");
 
         assertThat(ok).isFalse();
         verify(paymentRequestMapper, never()).updateById(any());
@@ -80,7 +85,7 @@ class PaymentServiceUpdatePayStatusTest {
         when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
 
         boolean ok = service.updatePayStatus("PAY002", "TRADE-X", "wechat",
-                200.0, "N-2", "raw");
+                new BigDecimal("200.00"), "N-2", "raw");
 
         assertThat(ok).isTrue();
         verify(paymentRequestMapper, never()).updateById(any());
@@ -97,7 +102,7 @@ class PaymentServiceUpdatePayStatusTest {
         when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
 
         boolean ok = service.updatePayStatus("PAY003", "TRADE-Y", "alipay",
-                500.0, "N-3", "raw");
+                new BigDecimal("500.00"), "N-3", "raw");
 
         assertThat(ok).isFalse();
         verify(paymentRequestMapper, never()).updateById(any());
@@ -110,7 +115,7 @@ class PaymentServiceUpdatePayStatusTest {
         when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
 
         boolean ok = service.updatePayStatus("PAY004", "TRADE-Z", "wechat",
-                80.0, "N-4", "raw");
+                new BigDecimal("80.00"), "N-4", "raw");
 
         assertThat(ok).isFalse();
         verify(paymentRequestMapper, never()).updateById(any());
@@ -123,7 +128,7 @@ class PaymentServiceUpdatePayStatusTest {
         when(paymentRequestMapper.selectOne(any(Wrapper.class))).thenReturn(r);
 
         boolean ok = service.updatePayStatus("PAY005", "TRADE-OK", "alipay",
-                1234.56, "N-5", "raw");
+                new BigDecimal("1234.56"), "N-5", "raw");
 
         assertThat(ok).isTrue();
         ArgumentCaptor<PaymentRequest> pr = ArgumentCaptor.forClass(PaymentRequest.class);
@@ -144,7 +149,7 @@ class PaymentServiceUpdatePayStatusTest {
         doThrow(new DuplicateKeyException("dup")).when(payNotifyLogMapper).insert(any());
 
         boolean ok = service.updatePayStatus("PAY006", "TX", "wechat",
-                10.0, "N-DUP", "raw");
+                new BigDecimal("10.00"), "N-DUP", "raw");
 
         assertThat(ok).isTrue();
         verify(paymentRequestMapper).updateById(any());
@@ -156,5 +161,29 @@ class PaymentServiceUpdatePayStatusTest {
         String n = service.generateOrderNo();
         assertThat(n).hasSize(23).startsWith("PAY");
         assertThat(n.substring(3)).matches("\\d{20}");
+    }
+
+    @Test
+    @DisplayName("付款申请分页查询必须走带数据权限的 Mapper 方法")
+    void pagePaymentRequests_usesDataScopeMapper() {
+        PaymentRequest request = approvedRequest("PAY007", new BigDecimal("88.00"));
+        request.setRelatedAllianceId(9L);
+        Page<PaymentRequest> page = new Page<>(1, 10);
+        page.setRecords(List.of(request));
+        page.setTotal(1);
+
+        when(paymentRequestMapper.selectPageWithScope(any(Page.class), any(Wrapper.class))).thenReturn(page);
+        when(paymentApprovalMapper.selectList(any(Wrapper.class))).thenReturn(List.of());
+
+        PaymentQueryDTO query = new PaymentQueryDTO();
+        query.setPage(1);
+        query.setPageSize(10);
+
+        PageResult<PaymentVO> result = service.pagePaymentRequests(query);
+
+        assertThat(result.getTotal()).isEqualTo(1);
+        assertThat(result.getList()).hasSize(1);
+        verify(paymentRequestMapper).selectPageWithScope(any(Page.class), any(Wrapper.class));
+        verify(paymentRequestMapper, never()).selectPage(any(), any());
     }
 }

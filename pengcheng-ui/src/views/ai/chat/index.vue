@@ -164,9 +164,9 @@ async function sendMessage() {
       undefined
     )
     loading.value = false
-    const content = (res && (res as any).content) ? (res as any).content : '暂无回复，请稍后重试。'
-    const thinking = (res && (res as any).routedAgent) ? `智能体: ${(res as any).routedAgent}` : ''
-    const tools: string[] = (res && (res as any).structuredData) ? ['数据查询'] : []
+    const content = res?.content || res?.reply || '暂无回复，请稍后重试。'
+    const thinking = res?.routedAgent ? `智能体: ${res.routedAgent}` : ''
+    const tools: string[] = res?.structuredData ? ['数据查询'] : []
     messages.value.push({
       id: Date.now() + 1,
       role: 'ai',
