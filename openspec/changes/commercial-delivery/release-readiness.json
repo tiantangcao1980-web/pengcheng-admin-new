@@ -156,7 +156,12 @@
     {
       "id": "pr6-merge",
       "status": "resolved-in-integration-branch",
-      "description": "PR #6 was merged onto the commercial delivery checkpoint in /private/tmp/pengcheng-admin-pr6-integration. Conflicts were resolved across payment precision, public-pool behavior, AI/MCP permissions and audit, Web request handling, UniApp mappings, and generated static assets. Full release gate passed and GitNexus reports the expected broad critical impact for the integration branch."
+      "description": "PR #6 was merged onto the commercial delivery checkpoint in /private/tmp/pengcheng-admin-pr6-integration. Conflicts were resolved across payment precision, public-pool behavior, AI/MCP permissions and audit, Web request handling, UniApp mappings, and generated static assets. Full release gate passed and GitNexus reports the expected broad critical impact for the integration branch. The verified branch was pushed to new-origin/codex/commercial-delivery-pr6-integration."
+    },
+    {
+      "id": "pr-publication",
+      "status": "manual-required",
+      "description": "The branch is available at new-origin/codex/commercial-delivery-pr6-integration and GitHub advertised https://github.com/tiantangcao1980-web/pengcheng-admin-new/pull/new/codex/commercial-delivery-pr6-integration. Local gh auth is invalid and the GitHub connector returned 403, so a user or token with repository permission must open the PR."
     },
     {
       "id": "live-environment-smoke",
