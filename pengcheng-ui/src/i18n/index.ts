@@ -66,7 +66,7 @@ async function loadServerMessages(locale: SupportedLocale): Promise<void> {
         i18n.global.getLocaleMessage(locale) as Record<string, any>,
         serverMessages,
       )
-      i18n.global.setLocaleMessage(locale, merged)
+      i18n.global.setLocaleMessage(locale, merged as any)
     }
   } catch {
     // 服务端不可用（离线/未配置）时静默降级到本地静态词条

@@ -8,13 +8,12 @@ import { vi } from 'vitest'
 
 // jsdom 默认无 fetch，提供一个最小桩，避免组件 onMounted 调用 fetch 时崩溃
 if (typeof globalThis.fetch === 'undefined') {
-  // @ts-expect-error - test stub
-  globalThis.fetch = () =>
+  globalThis.fetch = (() =>
     Promise.resolve({
       ok: false,
       status: 500,
-      body: null
-    })
+      body: null,
+    } as unknown as Response)) as typeof fetch
 }
 
 // 静默 console.error 以免干扰 vitest 输出

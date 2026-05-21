@@ -28,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { defineProps, defineEmits, watch } from 'vue'
+import { watch } from 'vue'
 import type { CustomFieldDef } from '@/api/customField'
 
 const props = defineProps<{ defs: CustomFieldDef[]; modelValue: Record<string, any> }>()
