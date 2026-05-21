@@ -205,7 +205,7 @@ function buildTableColumns(row: Record<string, unknown>) {
   return Object.keys(row).map(key => ({
     title: key,
     key,
-    ellipsis: { tooltip: true }
+    ellipsis: { tooltip: true as const },
   }))
 }
 </script>

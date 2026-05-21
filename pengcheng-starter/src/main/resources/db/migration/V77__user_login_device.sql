@@ -1,7 +1,9 @@
 -- ========================================================
--- V44__user_login_device.sql
+-- V77__user_login_device.sql
 -- V4.0 MVP 闭环 ① 个人中心·设备管理：
 --   user_login_device 表 + 单点登录踢下线（基于 Sa-Token tokenValue）
+-- 注：原始版本号为 V44，因与 V44__org_invite_channel_merge.sql 冲突，
+--    顺延至 V77（最高已用版本为 V76）。
 -- ========================================================
 
 SET FOREIGN_KEY_CHECKS = 0;

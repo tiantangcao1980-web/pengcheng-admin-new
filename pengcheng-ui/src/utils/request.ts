@@ -205,9 +205,28 @@ export interface RequestConfig extends AxiosRequestConfig {
   _silent?: boolean
 }
 
-export function request<T = any>(config: RequestConfig): Promise<T> {
+function requestCore<T = any>(config: RequestConfig): Promise<T> {
   return service(config) as Promise<T>
 }
+
+/**
+ * 统一请求入口。
+ * 支持两种调用形式：
+ *   request({ method: 'get', url: '/x' })          — 完整配置式
+ *   request.get('/x') / request.post('/x', body)   — axios 风格便捷方法
+ */
+export const request = Object.assign(requestCore, {
+  get: <T = any>(url: string, config?: RequestConfig): Promise<T> =>
+    service.get(url, config) as unknown as Promise<T>,
+  post: <T = any>(url: string, data?: any, config?: RequestConfig): Promise<T> =>
+    service.post(url, data, config) as unknown as Promise<T>,
+  put: <T = any>(url: string, data?: any, config?: RequestConfig): Promise<T> =>
+    service.put(url, data, config) as unknown as Promise<T>,
+  delete: <T = any>(url: string, config?: RequestConfig): Promise<T> =>
+    service.delete(url, config) as unknown as Promise<T>,
+  patch: <T = any>(url: string, data?: any, config?: RequestConfig): Promise<T> =>
+    service.patch(url, data, config) as unknown as Promise<T>,
+})
 
 /**
  * 带认证拉取文件流并生成 Blob URL（用于预览，用完后需 URL.revokeObjectURL）
