@@ -11,7 +11,7 @@
 
 | Owner | 分支 | HEAD（amend 后） | 文件 | 新增行 | Flyway V 编号（已重排） |
 |-------|------|------------------|------|-------|------------------------|
-| D1 闭环① 账户与组织 | `worktree-agent-a494fd36421b26804` | `e765cf8` | 47 | +3608 | V43__tenant_invite, V44__user_login_device ✅ |
+| D1 闭环① 账户与组织 | `worktree-agent-a494fd36421b26804` | `e765cf8` | 47 | +3608 | V43__tenant_invite, ~~V44__user_login_device~~ → V77__user_login_device（与 V44__org_invite_channel_merge 冲突，顺延） ✅ |
 | D2 闭环② OA | `worktree-agent-ad4f9c0d45c23af0a` | `dd10c4d` | 60 | +5369 | V45__attendance_shift, V46__attendance_correction, V47__approval_flow ✅ |
 | D3 闭环③ CRM | `worktree-agent-a4013e90b5395e7cf` | `dc4c415` | 74 | +4169 | V48__crm_lead, V49__crm_custom_field, V50__customer_visit_media, V51__customer_tag, V52__customer_realty_ext ✅ |
 | D4 闭环④ AI Copilot | `worktree-agent-a7f9e021a9eef0b64` | `31fe85b` | 55 | +3747 | V53__ai_reminder_rule, V54__ai_copilot_action_log ✅ |
