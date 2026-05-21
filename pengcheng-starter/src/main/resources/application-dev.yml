@@ -46,7 +46,9 @@ spring:
     enabled: true
     validate-on-migrate: false
     baseline-on-migrate: true
-    baseline-version: 0
+    # baseline 对齐 prod (=9)：V0-V9 由 sql/pengcheng-system.sql + sql/V0__base_schema.sql 在
+    # MySQL 容器 init 阶段建立；Flyway 从 V10 开始接管 db/migration/ 增量
+    baseline-version: 9
     repair-on-migrate: true
     locations: classpath:db/migration
 

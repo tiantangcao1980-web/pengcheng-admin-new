@@ -20,7 +20,10 @@ services:
       MYSQL_PASSWORD: test123456
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./sql:/docker-entrypoint-initdb.d
+      # 仅挂 baseline 文件，避免 sql/V1-V17 历史增量补丁与 Flyway db/migration/V10-V77 同号冲突
+      # Flyway 从 baseline-version=9 接管增量；sql/V*.sql 是 V1.0 前的早期补丁，新部署不需要
+      - ./sql/V0__base_schema.sql:/docker-entrypoint-initdb.d/V0__base_schema.sql:ro
+      - ./sql/pengcheng-system.sql:/docker-entrypoint-initdb.d/pengcheng-system.sql:ro
     command: >
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
